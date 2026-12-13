@@ -11,6 +11,62 @@ const MAX_BOTS = 10;
 const TURN_SECONDS = 60;
 const W = 200, H = 70, LAT_N = 84, LAT_S = -58;
 
+// Oyun sayfasına eklenen "Arkadaşlarla Oyna" yükleyicisi
+const LOADER = `
+<script>
+(function () {
+  var SERVER = location.origin;
+  window.WW_SERVER = SERVER;
+  var ready = null;
+  function say(m) { if (typeof showToast === 'function') showToast(m); }
+  function load(src) {
+    return new Promise(function (res, rej) {
+      var s = document.createElement('script');
+      s.src = src;
+      s.onload = res;
+      s.onerror = function () { rej(new Error('Modul yuklenemedi')); };
+      document.head.appendChild(s);
+    });
+  }
+  function ensure() {
+    if (window.WWMP) return Promise.resolve();
+    if (!ready) {
+      say('Sunucu uyandiriliyor, birkac saniye bekle...');
+      ready = fetch(SERVER + '/health', { cache: 'no-store' })
+        .then(function () { return load(SERVER + '/mp.js'); })
+        .catch(function (e) { ready = null; throw e; });
+    }
+    return ready;
+  }
+  function openMP() {
+    ensure().then(function () { window.WWMP.open(); }, function () {
+      say('Cok oyunculu mod hazir degil ya da sunucuya ulasilamadi.');
+    });
+  }
+  var yeni = document.querySelector('.mm-btn[data-tut="yeni"]');
+  if (yeni && !document.querySelector('[data-tut="arkadas"]')) {
+    var b = document.createElement('button');
+    b.className = 'mm-btn';
+    b.setAttribute('data-tut', 'arkadas');
+    b.textContent = '🤝 Arkadaşlarla Oyna';
+    b.onclick = openMP;
+    yeni.insertAdjacentElement('afterend', b);
+  }
+  if (typeof TUT_STEPS !== 'undefined') {
+    var i = TUT_STEPS.findIndex(function (s) { return s.target === '.mm-btn[data-tut="yeni"]'; });
+    if (i >= 0 && !TUT_STEPS.some(function (s) { return s.target === '.mm-btn[data-tut="arkadas"]'; })) {
+      TUT_STEPS.splice(i + 1, 0, {
+        kind: 'menu',
+        target: '.mm-btn[data-tut="arkadas"]',
+        title: '🤝 Arkadaşlarla Oyna',
+        text: 'Arkadaşlarınla aynı haritada oynamak için oda kur ya da koda katıl.'
+      });
+    }
+  }
+})();
+</script>
+`;
+
 /* ===================== HARİTA ===================== */
 let gridBase = null;
 let names = [''];
@@ -504,9 +560,21 @@ const server = http.createServer((req, res) => {
     res.writeHead(200, { 'Content-Type': 'text/plain', 'Access-Control-Allow-Origin': '*' });
     return res.end('ok');
   }
+
   if (url === '/' || url === '/oyun.html') {
-    return sendFile(res, 'oyun.html', 'text/html; charset=utf-8');
+    return fs.readFile(path.join(__dirname, 'public', 'oyun.html'), 'utf8', (err, html) => {
+      if (err) {
+        res.writeHead(500, { 'Content-Type': 'text/plain; charset=utf-8' });
+        return res.end('Oyun dosyasi bulunamadi');
+      }
+      const page = html.includes('</body>')
+        ? html.replace('</body>', () => LOADER + '</body>')
+        : html + LOADER;
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' });
+      res.end(page);
+    });
   }
+
   if (url === '/oyun-coklu.html') {
     return sendFile(res, 'oyun-coklu.html', 'text/html; charset=utf-8');
   }
