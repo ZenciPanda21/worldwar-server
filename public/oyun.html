@@ -1,0 +1,2059 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>WorldWar: Map Game</title>
+<link rel="icon" type="image/png" href="icon.png">
+<script src="https://cdn.amcharts.com/lib/5/geodata/worldLow.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;user-select:none;font-family:Georgia, serif}
+html,body{width:100%;height:100%;overflow:hidden;background:#050a06;color:#222}
+
+:root{--menu-bg1:#1a261c;--menu-bg2:#050806;--gold:#d4af37;--gold-hover:#f1c40f;--map-sea:#8fd3f2;--map-shallow:#bfe9fb;}
+body.theme-notebook{--menu-bg1:#2a1e10;--menu-bg2:#050806;--gold:#d4af37;--gold-hover:#f1c40f;--map-sea:#a8dbf5;--map-shallow:#d1ecfa;}
+body.theme-dark{--menu-bg1:#1a1a1a;--menu-bg2:#000000;--gold:#3498db;--gold-hover:#2980b9;--map-sea:#2c3e50;--map-shallow:#34495e;}
+body.theme-retro{--menu-bg1:#000000;--menu-bg2:#000000;--gold:#00ff00;--gold-hover:#00cc00;--map-sea:#0000ff;--map-shallow:#0000aa;}
+
+#rotate-wrapper {position:fixed;background:#050a06;overflow:hidden;width:100vw;height:100vh;top:0;left:0;}
+@media (orientation: portrait) {
+    #rotate-wrapper {width:100vh;height:100vw;top:50%;left:50%;transform:translate(-50%,-50%) rotate(90deg);}
+}
+
+#menu-container{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;z-index:2000;background:radial-gradient(circle at center,var(--menu-bg1) 0%,var(--menu-bg2) 100%);overflow:hidden;}
+#menu-container.hidden{display:none;}
+#main-menu{width:1000px;height:550px;display:flex;flex-direction:column;padding:20px;position:relative;transform-origin:center center;}
+
+.mm-top{display:flex;justify-content:space-between;align-items:flex-start;height:90px;}
+.mm-logo-area{width:250px;text-align:center;color:#e8d8b0;text-shadow:0 0 15px rgba(212,175,55,0.4);}
+.mm-logo-area h1{font-size:38px;letter-spacing:2px;line-height:0.9;}
+.mm-logo-area h2{font-size:26px;letter-spacing:4px;color:var(--gold);}
+.mm-resources{display:flex;gap:25px;background:rgba(10,15,11,0.8);padding:12px 25px;border-radius:30px;border:2px solid #3a4a3c;box-shadow:inset 0 0 10px #000;align-items:center;margin-top:5px;}
+.mm-res{display:flex;align-items:center;gap:8px;font-size:18px;font-weight:bold;color:#fff;font-family:sans-serif;}
+.mm-profile{width:230px;display:flex;align-items:center;gap:15px;background:rgba(10,15,11,0.8);padding:10px 15px;border-radius:12px;border:2px solid #3a4a3c;cursor:pointer;transition:0.2s;}
+.mm-profile:hover{border-color:var(--gold);background:rgba(30,40,32,0.9);}
+.mm-avatar{width:45px;height:45px;background:#2a3a2c;border-radius:50%;border:2px solid #556b58;}
+.mm-info h4{color:#e8d8b0;font-size:15px;margin-bottom:2px;}
+.mm-info p{color:#999;font-size:12px;font-family:sans-serif;}
+.mm-xp{width:110px;height:8px;background:#000;border-radius:4px;margin-top:6px;overflow:hidden;border:1px solid #333;}
+.mm-xp-fill{width:40%;height:100%;background:linear-gradient(90deg,var(--gold),var(--gold-hover));}
+.mm-settings-icon{font-size:22px;margin-left:auto;color:#aaa;transition:0.2s;}
+.mm-profile:hover .mm-settings-icon{color:var(--gold);transform:rotate(90deg);}
+
+.mm-main{display:flex;flex:1;gap:20px;margin-top:15px;}
+.mm-left{width:240px;display:flex;flex-direction:column;gap:10px;justify-content:flex-end;margin-bottom:10px;}
+.mm-btn{display:flex;align-items:center;gap:15px;padding:12px 18px;background:linear-gradient(90deg,#1c2a1e,#0d150e);border:2px solid #556b58;border-radius:8px;color:#e8d8b0;font-size:16px;font-weight:bold;cursor:pointer;transition:all 0.2s;text-shadow:1px 1px 2px #000;position:relative;}
+.mm-btn::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--gold);border-radius:8px 0 0 8px;opacity:0;transition:0.2s;}
+.mm-btn:hover{border-color:var(--gold);background:linear-gradient(90deg,#2a3a2c,#1a241b);transform:translateX(5px);}
+.mm-btn:hover::before{opacity:1;}
+.mm-btn.red{background:linear-gradient(90deg,#2e1515,#150a0a);border-color:#6b4242;}
+
+.mm-right{width:200px;display:flex;flex-direction:column;gap:15px;margin-bottom:10px;justify-content:flex-end;}
+.mm-welcome{background:#e6d5b8;border-radius:8px;padding:20px 15px;color:#2a3a2c;text-align:center;border:4px solid #cba265;box-shadow:inset 0 0 20px rgba(0,0,0,0.1),0 5px 15px rgba(0,0,0,0.5);position:relative;}
+.mm-welcome h3{font-size:20px;margin-bottom:10px;border-bottom:1px solid #cba265;padding-bottom:8px;}
+.mm-welcome p{font-size:14px;line-height:1.5;color:#3a4a3c;}
+.mm-bottom-icons{display:flex;justify-content:space-between;gap:8px;}
+.mm-icon-btn{flex:1;height:50px;background:#121a14;border:2px solid #556b58;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:22px;cursor:pointer;transition:0.2s;}
+.mm-icon-btn:hover{border-color:var(--gold);transform:translateY(-3px);}
+
+.mm-center{flex:1;border:4px solid var(--gold);border-radius:12px;position:relative;overflow:hidden;box-shadow:inset 0 0 50px #000,0 0 20px rgba(212,175,55,0.2);background-image:url('https://images.unsplash.com/photo-1524661135-423995f22d0b?q=80&w=1000&auto=format&fit=crop');background-size:cover;background-position:center;}
+.mm-center::before{content:"";position:absolute;inset:0;background:rgba(15,30,18,0.6);mix-blend-mode:multiply;}
+
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,0.85);display:none;align-items:center;justify-content:center;z-index:3000;backdrop-filter:blur(5px);padding:15px;}
+.modal-overlay.show{display:flex;}
+.modal-content{width:100%;max-width:950px;max-height:90vh;background:#121a14;border:3px solid var(--gold);border-radius:12px;padding:20px;box-shadow:0 0 50px rgba(212,175,55,0.3);display:flex;flex-direction:column;}
+.modal-header{display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #3a4a3c;padding-bottom:10px;margin-bottom:15px;flex-shrink:0;}
+.modal-header h2{color:var(--gold);font-size:24px;margin:0;}
+.modal-close{font-size:28px;cursor:pointer;color:#aaa;background:none;border:none;font-weight:bold;}
+.modal-close:hover{color:var(--gold);}
+
+#profile-modal .modal-content{max-width:350px;text-align:center;}
+.profile-input-group{margin:20px 0;}
+.profile-input-group label{display:block;color:#ccc;font-family:sans-serif;font-size:14px;margin-bottom:10px;}
+#profile-name-input{width:100%;padding:12px;background:#0a0f0b;border:2px solid #3a4a3c;color:#fff;border-radius:8px;font-size:18px;outline:none;text-align:center;font-family:sans-serif;}
+.profile-actions{display:flex;gap:10px;}
+.profile-actions button{flex:1;padding:12px;border-radius:8px;font-weight:bold;font-size:15px;cursor:pointer;border:none;font-family:sans-serif;}
+.btn-save{background:#2fa35b;color:#fff;}
+.btn-cancel{background:#333;color:#fff;}
+
+.challenge-grid{display:flex;flex-direction:column;gap:15px;overflow-y:auto;padding-right:5px;}
+.challenge-card{background:linear-gradient(180deg,#2e1a1a,#1a0d0d);border:2px solid #5a3c3c;border-radius:8px;padding:15px;display:flex;align-items:center;gap:15px;}
+.challenge-card.completed{border-color:#2fa35b;background:linear-gradient(180deg,#1a2e20,#0d1a12);}
+.challenge-icon{font-size:36px;width:60px;height:60px;background:#0a0f0b;border-radius:50%;display:flex;align-items:center;justify-content:center;border:2px solid #5a3c3c;}
+.challenge-card.completed .challenge-icon{border-color:#2fa35b;}
+.challenge-info{flex:1;}
+.challenge-info h4{color:#e8d8b0;font-size:17px;margin-bottom:5px;}
+.challenge-info p{font-size:13px;color:#bbb;font-family:sans-serif;margin-bottom:8px;}
+.challenge-reward{font-size:14px;font-weight:bold;color:var(--gold);font-family:sans-serif;margin-bottom:10px;}
+.challenge-btn{background:var(--gold);color:#000;border:none;border-radius:6px;padding:8px 15px;font-weight:bold;font-size:13px;cursor:pointer;font-family:sans-serif;}
+.challenge-btn:disabled{background:#333;color:#666;cursor:not-allowed;}
+.challenge-btn.claimed{background:transparent;color:#2fa35b;border:1px solid #2fa35b;}
+
+.settings-grid{display:grid;grid-template-columns:1fr 1fr;gap:20px;overflow-y:auto;}
+.settings-col{display:flex;flex-direction:column;gap:12px;}
+.settings-section{background:#1a241b;border:1px solid #3a4a3c;border-radius:8px;padding:15px;}
+.settings-section h3{color:var(--gold);font-size:16px;margin-bottom:12px;border-bottom:1px solid #3a4a3c;padding-bottom:6px;}
+.setting-row{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;font-family:sans-serif;color:#ddd;font-size:14px;}
+.setting-row:last-child{margin-bottom:0;}
+.setting-row select{background:#0a0f0b;border:1px solid #556b58;color:#fff;padding:5px;border-radius:4px;outline:none;font-family:sans-serif;}
+.toggle{position:relative;width:40px;height:20px;background:#333;border-radius:10px;cursor:pointer;transition:0.3s;}
+.toggle::after{content:'';position:absolute;top:2px;left:2px;width:16px;height:16px;background:#fff;border-radius:50%;transition:0.3s;}
+.toggle.active{background:#2fa35b;}
+.toggle.active::after{left:22px;}
+.btn-danger{width:100%;background:#c0392b;color:#fff;border:none;padding:10px;border-radius:6px;font-weight:bold;cursor:pointer;margin-top:10px;font-family:sans-serif;}
+.btn-danger.arm{background:#e67e22;}
+
+.ach-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px;overflow-y:auto;padding-right:5px;}
+.ach-card{background:linear-gradient(180deg,#1c2a1e,#0d150e);border:1px solid #333;border-radius:8px;padding:12px;display:flex;gap:12px;align-items:center;opacity:0.6;transition:all 0.3s;}
+.ach-card.unlocked{border-color:var(--gold);opacity:1;box-shadow:0 0 10px rgba(212,175,55,0.2);}
+.ach-icon{font-size:28px;width:45px;text-align:center;filter:grayscale(100%);}
+.ach-card.unlocked .ach-icon{filter:none;}
+.ach-info{flex:1;}
+.ach-info h4{color:#e8d8b0;font-size:14px;margin-bottom:3px;}
+.ach-info p{font-size:11px;color:#aaa;font-family:sans-serif;margin-bottom:5px;line-height:1.3;}
+.ach-progress{width:100%;height:5px;background:#000;border-radius:3px;overflow:hidden;margin-bottom:5px;}
+.ach-fill{height:100%;background:#2fa35b;width:0%;transition:width 0.3s;}
+.ach-reward{font-size:11px;color:var(--gold);font-family:sans-serif;font-weight:bold;}
+.ach-claim{background:var(--gold);color:#000;border:none;border-radius:4px;padding:4px 8px;font-size:11px;font-weight:bold;cursor:pointer;margin-top:5px;width:100%;}
+.ach-claim:disabled{background:#333;color:#666;cursor:not-allowed;}
+.ach-claim.claimed{background:transparent;color:#2fa35b;}
+
+.shop-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px;overflow-y:auto;padding-right:5px;}
+.shop-item{background:linear-gradient(180deg,#1c2a1e,#0d150e);border:1px solid #556b58;border-radius:8px;padding:12px;display:flex;flex-direction:column;justify-content:space-between;}
+.shop-item h4{color:#e8d8b0;font-size:13px;margin-bottom:5px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:3px;}
+.stock-badge{font-size:10px;background:#333;color:#fff;padding:2px 5px;border-radius:8px;font-family:sans-serif;}
+.stock-badge.empty{background:#d64545;}
+.shop-item p{font-size:11px;color:#aab;margin-bottom:8px;font-family:sans-serif;line-height:1.3;}
+.buy-btn{background:#2d6cdf;color:#fff;border:none;border-radius:6px;padding:8px;font-weight:bold;font-size:11px;cursor:pointer;font-family:sans-serif;}
+.buy-btn:disabled{background:#333a4a;color:#666;cursor:not-allowed;}
+
+.events-container{display:flex;gap:15px;overflow-y:auto;flex:1;}
+.event-column{flex:1;display:flex;flex-direction:column;gap:10px;min-width:220px;}
+.event-column h3{color:#e8d8b0;text-align:center;border-bottom:1px solid #3a4a3c;padding-bottom:6px;margin-bottom:5px;font-size:16px;}
+.task-card{background:linear-gradient(180deg,#1c2a1e,#0d150e);border:1px solid #556b58;border-radius:8px;padding:12px;}
+.task-card h4{color:var(--gold);font-size:14px;margin-bottom:4px;}
+.task-card p{font-size:12px;color:#aaa;font-family:sans-serif;margin-bottom:8px;}
+.task-reward{display:flex;gap:10px;font-size:12px;font-weight:bold;color:#fff;margin-bottom:8px;font-family:sans-serif;}
+.progress-bar{width:100%;height:6px;background:#000;border-radius:3px;overflow:hidden;margin-bottom:8px;}
+.progress-fill{height:100%;background:#2fa35b;width:0%;}
+.claim-btn{width:100%;background:var(--gold);color:#000;border:none;border-radius:6px;padding:6px;font-weight:bold;font-size:12px;cursor:pointer;}
+.claim-btn:disabled{background:#333;color:#666;cursor:not-allowed;}
+
+#bot-toast{position:fixed;top:60px;left:50%;transform:translateX(-50%) translateY(-10px) scale(0.9);background:linear-gradient(135deg,#1a1a2e,#2d1b69);border:2px solid var(--gold);border-radius:10px;padding:8px 20px;color:white;font-family:sans-serif;max-width:400px;min-width:280px;text-align:center;z-index:500;opacity:0;pointer-events:none;transition:opacity 0.3s,transform 0.3s;box-shadow:0 4px 15px rgba(0,0,0,0.8);}
+#bot-toast.show{opacity:1;transform:translateX(-50%) translateY(0) scale(1);}
+#bot-toast.win{border-color:#2fa35b;box-shadow:0 0 15px rgba(47,163,91,0.6);}
+#bot-toast.lose{border-color:#d64545;box-shadow:0 0 15px rgba(214,69,69,0.6);}
+#bot-toast.info{border-color:#3498db;}
+#bot-toast .toast-title{font-size:15px;font-weight:bold;color:var(--gold);margin-bottom:2px;}
+#bot-toast .toast-body{font-size:13px;color:#eee;}
+
+#game-ui{position:absolute;inset:0;display:none;width:100%;height:100%}
+#game-ui.show{display:block}
+#cv{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
+#hud{position:fixed;top:0;left:0;right:0;display:flex;justify-content:space-between;gap:6px;padding:6px;font-size:12px;pointer-events:none;z-index:10}
+.chip{background:rgba(255,255,255,.92);border-radius:8px;padding:5px 10px;box-shadow:0 2px 6px rgba(0,0,0,.25);font-weight:600;font-family:sans-serif;color:#222}
+#hud .chip.pes{background:#c0392b;color:white;cursor:pointer;pointer-events:auto;}
+#hud .chip.pes:hover{background:#e74c3c;}
+#log{position:fixed;top:50px;left:6px;right:6px;font-size:11px;pointer-events:none;z-index:10;font-family:sans-serif}
+#log div{background:rgba(0,0,0,.65);color:#fff;border-radius:6px;padding:3px 8px;margin-bottom:2px;width:fit-content;max-width:100%;animation:slideIn 0.3s}
+@keyframes slideIn{from{opacity:0;transform:translateX(-20px)}to{opacity:1;transform:translateX(0)}}
+
+#panel{position:absolute;left:0;right:0;bottom:0;background:rgba(255,255,255,.97);border-radius:14px 14px 0 0;padding:8px 12px 10px;box-shadow:0 -3px 12px rgba(0,0,0,.3);transform:translateY(110%);transition:transform .2s;z-index:10;font-family:sans-serif;color:#222;}
+#panel.show{transform:none;}
+#panel h3{margin:0 0 2px;font-size:13px;}
+#panel .meta{font-size:11px;color:#555;margin-bottom:5px;line-height:1.2;}
+#sliderWrap{margin:4px 0;font-size:11px;display:none;}
+input[type=range]{width:100%;}
+.btns{display:flex;flex-wrap:wrap;gap:6px;}
+button.game-btn{border:0;border-radius:8px;padding:7px 11px;font-size:12px;background:#2d6cdf;color:#fff;font-weight:600;cursor:pointer;font-family:sans-serif;}
+button.game-btn:disabled{background:#bbb;cursor:not-allowed;}
+button.game-btn.red{background:#d64545;}
+button.game-btn.green{background:#2fa35b;}
+button.game-btn.gray{background:#6c757d;}
+
+#overlay{position:absolute;inset:0;background:rgba(0,0,0,.85);display:flex;align-items:center;justify-content:center;padding:16px;z-index:100;backdrop-filter:blur(6px);font-family:sans-serif}
+#overlay.hidden{display:none}
+
+.card{background:linear-gradient(180deg, #1c2a1e, #0d150e);border:3px solid var(--gold);border-radius:16px;padding:25px;width:100%;max-width:380px;text-align:center;box-shadow:0 10px 40px rgba(0,0,0,.7), inset 0 0 20px rgba(212,175,55,0.1);color:#fff}
+
+#endCard { border-width: 4px; }
+#endCard.lose { border-color: #d64545; box-shadow: 0 0 40px rgba(214,69,69,0.5); background: linear-gradient(180deg, #2e1515, #1a0d0d); }
+#endCard.win { border-color: var(--gold); box-shadow: 0 0 40px rgba(212,175,55,0.5); background: linear-gradient(180deg, #1c2a1e, #0d150e); }
+#endCard h2 { font-size: 32px; margin-bottom: 5px; }
+#endCard.lose h2 { color: #ff5555; text-shadow: 0 0 15px rgba(255,85,85,0.5); }
+#endCard.win h2 { color: var(--gold); text-shadow: 0 0 15px rgba(212,175,55,0.5); }
+
+.end-icon { font-size: 70px; margin-bottom: 10px; }
+#endCard.lose .end-icon { filter: drop-shadow(0 0 15px rgba(255,85,85,0.6)); }
+#endCard.win .end-icon { filter: drop-shadow(0 0 15px rgba(212,175,55,0.6)); }
+#endText { font-size: 15px; color: #ccc; margin-bottom: 20px; line-height: 1.4; }
+.end-stats { background: rgba(0,0,0,0.4); border-radius: 8px; padding: 10px; margin-bottom: 20px; display: flex; justify-content: space-around; }
+.stat-box { text-align: center; }
+.stat-box span { display: block; font-size: 11px; color: #888; margin-bottom: 3px; text-transform: uppercase; letter-spacing: 1px;}
+.stat-box strong { font-size: 20px; color: #fff; }
+
+.card h2{margin:0 0 10px; color:var(--gold);}
+.card p{font-size:14px;color:#aaa;margin:6px 0}
+.big-country{font-size:28px;font-weight:bold;color:var(--gold);margin:10px 0; text-shadow:0 0 10px rgba(212,175,55,0.3)}
+.start-btn { width:100%; background:linear-gradient(90deg, #d4af37, #f1c40f); color:#000; padding:14px; border-radius:8px; border:none; font-weight:bold; font-size:16px; cursor:pointer; text-transform:uppercase; letter-spacing:1px; transition:0.2s;}
+.start-btn:hover { filter:brightness(1.1); transform:translateY(-2px); }
+
+.bot-count-row{display:flex;gap:5px;margin:6px 0 12px;flex-wrap:wrap;justify-content:center;}
+.bc-btn{flex:1;min-width:38px;padding:9px 4px;background:#0a0f0b;border:2px solid #3a4a3c;color:#e8d8b0;border-radius:6px;font-size:13px;font-weight:bold;cursor:pointer;font-family:sans-serif;transition:0.15s;touch-action:manipulation;}
+.bc-btn.active{background:var(--gold);color:#000;border-color:var(--gold);}
+.bc-btn:active{transform:scale(0.9);}
+.diff-btn{min-width:60px;font-size:12px;}
+
+#tut-overlay{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;display:none;z-index:9000;}
+#tut-spotlight{position:absolute;display:none;border:3px solid var(--gold);border-radius:10px;pointer-events:none;box-shadow:0 0 0 9999px rgba(0,0,0,0.75), 0 0 25px rgba(212,175,55,0.9);animation:tutPulse 1.4s infinite;transition:all 0.25s ease-out;}
+@keyframes tutPulse{0%,100%{box-shadow:0 0 0 9999px rgba(0,0,0,0.75), 0 0 20px rgba(212,175,55,0.8);}50%{box-shadow:0 0 0 9999px rgba(0,0,0,0.75), 0 0 40px rgba(212,175,55,1);}}
+#tut-balloon{position:absolute;display:none;background:linear-gradient(180deg, #1c2a1e, #0d150e);border:3px solid var(--gold);border-radius:12px;padding:14px 16px;width:320px;box-shadow:0 10px 40px rgba(0,0,0,0.9), 0 0 30px rgba(212,175,55,0.4);pointer-events:auto;z-index:9001;color:#fff;font-family:sans-serif;}
+#tut-balloon::after{content:'';position:absolute;width:0;height:0;border:12px solid transparent;}
+#tut-balloon.arrow-bottom::after{bottom:100%;left:50%;transform:translateX(-50%);border-bottom-color:var(--gold);}
+#tut-balloon.arrow-top::after{top:100%;left:50%;transform:translateX(-50%);border-top-color:var(--gold);}
+#tut-balloon.arrow-left::after{right:100%;top:50%;transform:translateY(-50%);border-right-color:var(--gold);}
+#tut-balloon.arrow-right::after{left:100%;top:50%;transform:translateY(-50%);border-left-color:var(--gold);}
+#tut-step-num{font-size:10px;color:#999;letter-spacing:1.5px;text-transform:uppercase;margin-bottom:6px;font-weight:bold;}
+#tut-title{color:var(--gold);font-size:16px;margin:0 0 8px;font-family:Georgia, serif;}
+#tut-text{font-size:13px;color:#ddd;line-height:1.5;margin:0 0 12px;}
+.tut-btns{display:flex;gap:8px;}
+#tut-btn-next{flex:1;padding:10px;border-radius:8px;border:none;font-weight:bold;font-size:13px;cursor:pointer;font-family:sans-serif;background:linear-gradient(90deg, #d4af37, #f1c40f);color:#000;transition:0.2s;}
+#tut-btn-next:hover{filter:brightness(1.1);}
+#tut-btn-skip{flex:0 0 70px;padding:10px;border-radius:8px;border:none;font-weight:bold;font-size:12px;cursor:pointer;font-family:sans-serif;background:#333;color:#bbb;transition:0.2s;}
+#tut-btn-skip:hover{background:#444;color:#fff;}
+#tut-fullscreen{position:absolute;left:0;top:0;width:100%;height:100%;display:none;align-items:center;justify-content:center;background:radial-gradient(circle at center, rgba(26,38,28,0.97), rgba(5,8,6,0.99));z-index:9100;padding:20px;}
+#tut-fullscreen .tut-fs-card{background:linear-gradient(180deg, #1c2a1e, #0d150e);border:4px solid var(--gold);border-radius:20px;padding:35px 30px;max-width:460px;width:100%;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,0.9), 0 0 60px rgba(212,175,55,0.4);animation:tutFsIn 0.35s ease-out;}
+@keyframes tutFsIn{from{transform:scale(0.85);opacity:0;}to{transform:scale(1);opacity:1;}}
+#tut-fullscreen .tut-fs-icon{font-size:80px;margin-bottom:15px;filter:drop-shadow(0 0 20px rgba(212,175,55,0.6));}
+#tut-fullscreen h2{color:var(--gold);font-size:28px;margin-bottom:12px;font-family:Georgia, serif;text-shadow:0 0 20px rgba(212,175,55,0.5);}
+#tut-fullscreen .tut-fs-body{color:#ddd;font-size:15px;line-height:1.6;margin-bottom:22px;font-family:sans-serif;text-align:left;}
+#tut-fullscreen .tut-fs-body ul{list-style:none;padding:0;margin:0;}
+#tut-fullscreen .tut-fs-body li{padding:6px 0;border-bottom:1px solid #2a3a2c;font-size:14px;}
+#tut-fullscreen .tut-fs-body li:last-child{border-bottom:none;}
+#tut-fullscreen button{width:100%;padding:14px;border-radius:10px;border:none;font-weight:bold;font-size:15px;cursor:pointer;font-family:sans-serif;background:linear-gradient(90deg, #d4af37, #f1c40f);color:#000;margin-bottom:8px;transition:0.2s;}
+#tut-fullscreen button:hover{filter:brightness(1.1);transform:translateY(-1px);}
+#tut-fullscreen button.skip{background:transparent;color:#888;border:2px solid #444;font-size:13px;padding:10px;}
+#tut-fullscreen button.skip:hover{color:#ccc;border-color:#666;}
+.tut-restart-btn{width:100%;background:#3498db;color:#fff;border:none;padding:10px;border-radius:6px;font-weight:bold;cursor:pointer;margin-top:5px;font-family:sans-serif;}
+</style>
+</head>
+<body class="theme-notebook">
+
+<div id="rotate-wrapper">
+    <div id="menu-container">
+      <div id="main-menu">
+        <div class="mm-top">
+          <div class="mm-logo-area"><h1>WORLDWAR</h1><h2>MAP GAME</h2></div>
+          <div class="mm-resources">
+            <div class="mm-res">🪙 <span id="ui-gold">15000</span></div>
+            <div class="mm-res" style="border-left:1px solid #3a4a3c;padding-left:15px">🪵 <span id="ui-wood">8000</span></div>
+            <div class="mm-res" style="border-left:1px solid #3a4a3c;padding-left:15px">💎 <span id="ui-gems">500</span></div>
+          </div>
+          <div class="mm-profile" onclick="openProfileModal()">
+            <div class="mm-avatar"></div>
+            <div class="mm-info"><h4 id="ui-name">Oyuncu</h4><p>Seviye 1</p><div class="mm-xp"><div class="mm-xp-fill"></div></div></div>
+            <div class="mm-settings-icon">⚙️</div>
+          </div>
+        </div>
+        <div class="mm-main">
+          <div class="mm-left">
+            <button class="mm-btn" data-tut="yeni" onclick="startGameFromMenu()">⚔️ Yeni Oyun</button>
+            <button class="mm-btn" data-tut="etkinlik" onclick="openEvents()">🎯 Etkinlikler</button>
+            <button class="mm-btn" data-tut="basarim" onclick="openAchievements()">🏆 Başarımlar</button>
+            <button class="mm-btn" data-tut="ayarlar" onclick="openSettings()">⚙️ Ayarlar</button>
+            <button class="mm-btn red" onclick="localStorage.removeItem('ww_gameState_v1');location.reload()">🚪 Çıkış</button>
+          </div>
+          <div class="mm-center"></div>
+          <div class="mm-right">
+            <div class="mm-welcome"><h3>Hoş Geldin!</h3><p>Stratejini kur,<br>zaferi kazan!</p></div>
+            <div class="mm-bottom-icons">
+              <div class="mm-icon-btn" data-tut="meydan" onclick="openChallenges()">⚔️</div>
+              <div class="mm-icon-btn">👥</div>
+              <div class="mm-icon-btn" data-tut="magaza" onclick="openShop()">🛒</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="profile-modal" class="modal-overlay">
+      <div class="modal-content">
+        <div class="modal-header" style="justify-content:center;border-bottom:none;margin-bottom:0;"><h2>👤 Profil</h2></div>
+        <div class="profile-input-group">
+          <label>Kullanıcı Adı</label>
+          <input type="text" id="profile-name-input" maxlength="12">
+        </div>
+        <div class="profile-actions">
+          <button class="btn-cancel" onclick="closeProfileModal()">İptal</button>
+          <button class="btn-save" onclick="saveProfileName()">Kaydet</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="challenge-modal" class="modal-overlay">
+      <div class="modal-content" style="max-width:700px;">
+        <div class="modal-header"><h2>⚔️ Günün Meydan Okumaları</h2><button class="modal-close" onclick="closeChallenges()">×</button></div>
+        <p style="color:#aaa;font-family:sans-serif;font-size:13px;margin-bottom:15px;">Her gün sıfırlanır. Sadece Zafer kazanarak tamamlanır!</p>
+        <div class="challenge-grid" id="challenge-list"></div>
+      </div>
+    </div>
+
+    <div id="settings-modal" class="modal-overlay">
+      <div class="modal-content" style="max-width:800px;">
+        <div class="modal-header"><h2>⚙️ Ayarlar</h2><button class="modal-close" onclick="closeSettings()">×</button></div>
+        <div class="settings-grid">
+          <div class="settings-col">
+            <div class="settings-section">
+              <h3>🎮 Oynanış</h3>
+              <div class="setting-row"><span>Hızlı Botlar</span><div class="toggle" id="set-fastBots" onclick="toggleSetting('fastBots')"></div></div>
+              <div class="setting-row"><span>Kamera Botları Takip Etsin</span><div class="toggle" id="set-camFollow" onclick="toggleSetting('camFollow')"></div></div>
+            </div>
+            <div class="settings-section">
+              <h3>🎨 Görünüm</h3>
+              <div class="setting-row"><span>Harita Teması</span>
+                <select id="set-theme" onchange="changeTheme(this.value)">
+                  <option value="theme-notebook">Kareli Defter</option>
+                  <option value="theme-dark">Karanlık Mod</option>
+                  <option value="theme-retro">Retro (8-Bit)</option>
+                </select>
+              </div>
+              <div class="setting-row"><span>Sınır Kalınlığı</span>
+                <select id="set-border" onchange="saveSetting('border',this.value);needDraw=true;">
+                  <option value="normal">Normal</option>
+                  <option value="thin">İnce</option>
+                  <option value="thick">Kalın</option>
+                </select>
+              </div>
+            </div>
+          </div>
+          <div class="settings-col">
+            <div class="settings-section">
+              <h3>📱 Cihaz</h3>
+              <div class="setting-row"><span>Titreşim</span><div class="toggle" id="set-vibrate" onclick="toggleSetting('vibrate')"></div></div>
+            </div>
+            <div class="settings-section">
+              <h3>📖 Rehber</h3>
+              <p style="font-size:12px;color:#aaa;margin-bottom:10px;font-family:sans-serif;">Başlangıç rehberini tekrar izle.</p>
+              <button class="tut-restart-btn" onclick="restartTutorial()">▶️ Rehberi Tekrar Başlat</button>
+            </div>
+            <div class="settings-section">
+              <h3>⚠️ Tehlikeli Bölge</h3>
+              <p style="font-size:12px;color:#aaa;margin-bottom:10px;font-family:sans-serif;">Tüm veriler silinir!</p>
+              <button class="btn-danger" id="resetBtn" onclick="resetData()">🗑️ Verileri Sıfırla</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="ach-modal" class="modal-overlay">
+      <div class="modal-content">
+        <div class="modal-header"><h2>🏆 Başarımlar</h2><button class="modal-close" onclick="closeAchievements()">×</button></div>
+        <div class="ach-grid" id="ach-list"></div>
+      </div>
+    </div>
+
+    <div id="events-modal" class="modal-overlay">
+      <div class="modal-content">
+        <div class="modal-header"><h2>🎯 Etkinlikler & Görevler</h2><button class="modal-close" onclick="closeEvents()">×</button></div>
+        <div class="events-container" id="events-list"></div>
+      </div>
+    </div>
+
+    <div id="shop-modal" class="modal-overlay">
+      <div class="modal-content" style="max-width:1100px;">
+        <div class="modal-header"><h2>🛒 Mağaza <span style="font-size:12px;color:#888;font-family:sans-serif;margin-left:10px">(Kalıcı + Tüketilebilir)</span></h2><button class="modal-close" onclick="closeShop()">×</button></div>
+        <div class="shop-grid" id="shop-items"></div>
+      </div>
+    </div>
+
+    <div id="bot-toast"></div>
+
+    <div id="game-ui">
+      <canvas id="cv"></canvas>
+      <div id="hud">
+        <div class="chip" id="hud1">Yükleniyor…</div>
+        <div class="chip" id="hud2"></div>
+        <div class="chip pes" id="pesBtn">🏳️ Pes Et</div>
+      </div>
+      <div id="log"></div>
+      <div id="panel">
+        <h3 id="pName"></h3><div class="meta" id="pMeta"></div>
+        <div id="sliderWrap"><div id="sLabel"></div><input type="range" id="slider" min="1" max="1" value="1"></div>
+        <div class="btns" id="pBtns"></div>
+      </div>
+      <div id="overlay">
+        <div class="card" id="setupCard">
+          <h2>⚔ WorldWar: Map Game</h2>
+          <p>Bot sayısı</p>
+          <div class="bot-count-row" id="botCountRow">
+            <button type="button" class="bc-btn" data-n="1">1</button>
+            <button type="button" class="bc-btn active" data-n="3">3</button>
+            <button type="button" class="bc-btn" data-n="5">5</button>
+            <button type="button" class="bc-btn" data-n="7">7</button>
+            <button type="button" class="bc-btn" data-n="10">10</button>
+            <button type="button" class="bc-btn" data-n="15">15</button>
+            <button type="button" class="bc-btn" data-n="20">20</button>
+          </div>
+          <p>Bot zorluğu</p>
+          <div class="bot-count-row" id="diffRow">
+            <button type="button" class="bc-btn diff-btn" data-d="easy">Kolay</button>
+            <button type="button" class="bc-btn diff-btn active" data-d="medium">Orta</button>
+            <button type="button" class="bc-btn diff-btn" data-d="hard">Zor</button>
+          </div>
+          <button id="startBtn" class="start-btn">Oyuna Başla</button>
+        </div>
+        <div class="card" id="rerollCard" style="display:none">
+          <h2>📍 Rastgele Ülken</h2><div class="big-country" id="rerollName">-</div>
+          <p>Kalan Değiştirme Hakkı: <b id="rerollLeft" style="color:#d64545">3</b></p>
+          <div style="display:flex;gap:10px;margin-top:15px">
+            <button id="rerollBtn" style="flex:1;background:#f0ad4e;color:#fff;border:none;border-radius:8px;padding:10px;font-weight:bold;cursor:pointer;">🎲 Değiştir</button>
+            <button id="acceptRerollBtn" style="flex:1;background:#2fa35b;color:#fff;border:none;border-radius:8px;padding:10px;font-weight:bold;cursor:pointer;">✅ Başla</button>
+          </div>
+        </div>
+        <div class="card" id="endCard" style="display:none">
+          <div class="end-icon" id="endIcon">💀</div>
+          <h2 id="endTitle">YENİLGİ</h2>
+          <p id="endText">Tüm topraklarını kaybettin...</p>
+          <div class="end-stats">
+            <div class="stat-box"><span>Tur</span><strong id="statTurn">0</strong></div>
+            <div class="stat-box"><span>Toprak</span><strong id="statLand">0</strong></div>
+            <div class="stat-box"><span>Savaş</span><strong id="statBattles">0</strong></div>
+          </div>
+          <button id="againBtn" class="start-btn" style="background:#2d6cdf;color:#fff;">Ana Menüye Dön</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="tut-overlay">
+      <div id="tut-spotlight"></div>
+      <div id="tut-balloon">
+        <div id="tut-step-num">Adım 1 / 20</div>
+        <h4 id="tut-title"></h4>
+        <p id="tut-text"></p>
+        <div class="tut-btns">
+          <button id="tut-btn-skip" onclick="skipTut()">⏭️ Atla</button>
+          <button id="tut-btn-next" onclick="advanceTut()">Anladım →</button>
+        </div>
+      </div>
+    </div>
+    <div id="tut-fullscreen"></div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const W = 200, H = 70, LAT_N = 84, LAT_S = -58;
+const cv = $('cv'), ctx = cv.getContext('2d');
+let dpr = 1, cw = 0, ch = 0;
+let scale = 4, ox = 0, oy = 0, fitScale = 4;
+let needDraw = true;
+let botAttackerId = 0, botDefenderId = 0;
+
+let M = 0, names = [''], colors = [''], gridBase = null;
+let grid, baseCells, counts, coastCnt, adj, isIsland, landNbr;
+let navy, group, diff, botIds = [], playerId = 0, landTotal = 0;
+let turn = 1, selected = 0, over = false, groupSeq = 1, logLines = [], isBotTurn = false;
+
+let rerollsLeft = 3, tempPlayerId = 0, pendingBotIds = [];
+let selectedBotCount = 3, selectedDiff = 'medium';
+
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+let appSettings = JSON.parse(localStorage.getItem('hs_settings_v4')) || {
+  fastBots: true, camFollow: true,
+  theme: 'theme-notebook', border: 'normal',
+  vibrate: true, name: 'Oyuncu'
+};
+function saveSettings() { try { localStorage.setItem('hs_settings_v4', JSON.stringify(appSettings)); } catch(e){} }
+function applySettings() {
+  document.body.className = appSettings.theme;
+  $('ui-name').textContent = appSettings.name;
+  $('set-theme').value = appSettings.theme;
+  $('set-border').value = appSettings.border;
+  ['fastBots','camFollow','vibrate'].forEach(t => {
+    const el = $('set-' + t);
+    if (!el) return;
+    if (appSettings[t]) el.classList.add('active'); else el.classList.remove('active');
+  });
+}
+function openSettings() { $('settings-modal').classList.add('show'); applySettings(); }
+function closeSettings() { $('settings-modal').classList.remove('show'); }
+function openProfileModal() { $('profile-name-input').value = appSettings.name; $('profile-modal').classList.add('show'); }
+function closeProfileModal() { $('profile-modal').classList.remove('show'); }
+function saveProfileName() {
+  let val = $('profile-name-input').value.trim() || 'Oyuncu';
+  appSettings.name = val; saveSettings(); applySettings(); closeProfileModal(); showToast("İsim güncellendi.");
+}
+function toggleSetting(k) { appSettings[k]=!appSettings[k]; saveSettings(); applySettings(); }
+function changeTheme(v) { appSettings.theme=v; saveSettings(); applySettings(); }
+function saveSetting(k,v) { appSettings[k]=v; saveSettings(); }
+
+let resetArmed = false;
+let resetTimer = null;
+function resetData() {
+  const btn = $('resetBtn');
+  if (!resetArmed) {
+    resetArmed = true;
+    btn.textContent = '⚠️ Emin misin? Tekrar tıkla!';
+    btn.classList.add('arm');
+    clearTimeout(resetTimer);
+    resetTimer = setTimeout(() => {
+      resetArmed = false;
+      btn.textContent = '🗑️ Verileri Sıfırla';
+      btn.classList.remove('arm');
+    }, 5000);
+    return;
+  }
+  localStorage.clear();
+  location.reload();
+}
+
+function vibrate(ms) { if (appSettings.vibrate && navigator.vibrate) navigator.vibrate(ms); }
+
+let res = JSON.parse(localStorage.getItem('hs_res_v4')) || { gold: 15000, wood: 8000, gems: 500 };
+function saveRes() { try { localStorage.setItem('hs_res_v4', JSON.stringify(res)); } catch(e){} }
+function updateResUI() { $('ui-gold').textContent=res.gold; $('ui-wood').textContent=res.wood; $('ui-gems').textContent=res.gems; }
+
+// KALICI purchased (kalıcı güçlendiriciler burada)
+let purchased = JSON.parse(localStorage.getItem('hs_purchased_v4')) || {};
+function savePurchased() { try { localStorage.setItem('hs_purchased_v4', JSON.stringify(purchased)); } catch(e){} }
+
+// TÜKETİLEBİLİR Nuke sayaçları (birikir, oyun başında tetiklenir)
+let pendingNukes = JSON.parse(localStorage.getItem('hs_pendingNukes_v4')) || { nuke1: 0, nuke2: 0, nuke3: 0 };
+function savePendingNukes() { try { localStorage.setItem('hs_pendingNukes_v4', JSON.stringify(pendingNukes)); } catch(e){} }
+
+let shopCycleState = JSON.parse(localStorage.getItem('hs_shopCycle_v4')) || { cycle: -1, purchased: {} };
+function saveShopCycle() { try { localStorage.setItem('hs_shopCycle_v4', JSON.stringify(shopCycleState)); } catch(e){} }
+function getCurrentCycle() { return Math.floor(Date.now() / (1000 * 60 * 60 * 24 * 3)); }
+function checkShopReset() {
+  const curCycle = getCurrentCycle();
+  if (shopCycleState.cycle !== curCycle) {
+    shopCycleState.cycle = curCycle;
+    shopCycleState.purchased = {};
+    saveShopCycle();
+  }
+}
+
+let globalStats = JSON.parse(localStorage.getItem('hs_globalStats_v4')) || {
+  totalGamesWon:0, totalBattlesWon:0, totalTerritoriesConquered:0, totalNavyUpgrades:0,
+  totalAlliancesFormed:0, totalAlliancesBroken:0, totalRerollsUsed:0, totalSeaWins:0,
+  totalNationsDestroyed:0, hardGamesWon:0, maxTerritoriesInOneGame:0, maxPercentageInOneGame:0, fastestWinTurn:999,
+  eventWins:0, maxBattlesInOneGame:0, clutchWins:0, maxAlliancesInOneGame:0, pacifistWins:0, alliedWins:0
+};
+function saveGlobalStats() { try { localStorage.setItem('hs_globalStats_v4', JSON.stringify(globalStats)); } catch(e){} }
+
+const ACHIEVEMENTS = [
+  { id:'g1', title:'İlk Adım', desc:'1 oyun kazan.', target:1, stat:'totalGamesWon', reward:{type:'gold',amount:1000,icon:'🪙'}, icon:'🌱' },
+  { id:'g7', title:'Çaylak', desc:'2 oyun kazan.', target:2, stat:'totalGamesWon', reward:{type:'gold',amount:800,icon:'🪙'}, icon:'🌿' },
+  { id:'g8', title:'Meraklı', desc:'3 oyun kazan.', target:3, stat:'totalGamesWon', reward:{type:'gold',amount:1200,icon:'🪙'}, icon:'🔰' },
+  { id:'g2', title:'Acemi', desc:'5 oyun kazan.', target:5, stat:'totalGamesWon', reward:{type:'gold',amount:3000,icon:'🪙'}, icon:'🥉' },
+  { id:'g3', title:'Savaşçı', desc:'10 oyun kazan.', target:10, stat:'totalGamesWon', reward:{type:'wood',amount:2000,icon:'🪵'}, icon:'⚔️' },
+  { id:'g9', title:'Tecrübeli', desc:'15 oyun kazan.', target:15, stat:'totalGamesWon', reward:{type:'gold',amount:5000,icon:'🪙'}, icon:'🎖️' },
+  { id:'g10', title:'Kıdemli', desc:'20 oyun kazan.', target:20, stat:'totalGamesWon', reward:{type:'wood',amount:4000,icon:'🪵'}, icon:'🎗️' },
+  { id:'g4', title:'Şampiyon', desc:'25 oyun kazan.', target:25, stat:'totalGamesWon', reward:{type:'gems',amount:50,icon:'💎'}, icon:'🏅' },
+  { id:'g11', title:'Usta', desc:'30 oyun kazan.', target:30, stat:'totalGamesWon', reward:{type:'gems',amount:80,icon:'💎'}, icon:'🥇' },
+  { id:'g12', title:'Kral', desc:'40 oyun kazan.', target:40, stat:'totalGamesWon', reward:{type:'gems',amount:120,icon:'💎'}, icon:'♛' },
+  { id:'g5', title:'Efsane', desc:'50 oyun kazan.', target:50, stat:'totalGamesWon', reward:{type:'gems',amount:150,icon:'💎'}, icon:'👑' },
+  { id:'g13', title:'Yarı Tanrı', desc:'75 oyun kazan.', target:75, stat:'totalGamesWon', reward:{type:'gems',amount:250,icon:'💎'}, icon:'⚡' },
+  { id:'g6', title:'Ölümsüz', desc:'100 oyun kazan.', target:100, stat:'totalGamesWon', reward:{type:'gems',amount:400,icon:'💎'}, icon:'🌟' },
+  { id:'g14', title:'Tanrı', desc:'150 oyun kazan.', target:150, stat:'totalGamesWon', reward:{type:'gems',amount:700,icon:'💎'}, icon:'✨' },
+  { id:'g15', title:'Kozmik', desc:'200 oyun kazan.', target:200, stat:'totalGamesWon', reward:{type:'gems',amount:1200,icon:'💎'}, icon:'🌌' },
+  { id:'h1', title:'Zorlu Başlangıç', desc:'Zor modda 1 kazan.', target:1, stat:'hardGamesWon', reward:{type:'gems',amount:20,icon:'💎'}, icon:'🛡️' },
+  { id:'h5', title:'Zorlu Yol', desc:'Zor modda 2 kazan.', target:2, stat:'hardGamesWon', reward:{type:'gems',amount:40,icon:'💎'}, icon:'🗡️' },
+  { id:'h6', title:'Zorlu Usta', desc:'Zor modda 3 kazan.', target:3, stat:'hardGamesWon', reward:{type:'gems',amount:60,icon:'💎'}, icon:'⚔️' },
+  { id:'h2', title:'Zorlu Mücadele', desc:'Zor modda 5 kazan.', target:5, stat:'hardGamesWon', reward:{type:'gems',amount:100,icon:'💎'}, icon:'🔥' },
+  { id:'h3', title:'İmkansız', desc:'Zor modda 10 kazan.', target:10, stat:'hardGamesWon', reward:{type:'gems',amount:300,icon:'💎'}, icon:'💎' },
+  { id:'h7', title:'Çılgın', desc:'Zor modda 15 kazan.', target:15, stat:'hardGamesWon', reward:{type:'gems',amount:500,icon:'💎'}, icon:'🤯' },
+  { id:'h4', title:'Delirmiş', desc:'Zor modda 25 kazan.', target:25, stat:'hardGamesWon', reward:{type:'gems',amount:800,icon:'💎'}, icon:'😵' },
+  { id:'h8', title:'Ölüm Makinesi', desc:'Zor modda 50 kazan.', target:50, stat:'hardGamesWon', reward:{type:'gems',amount:2000,icon:'💎'}, icon:'☠️' },
+  { id:'t6', title:'Küçük Fatih', desc:'10 toprak ele geçir.', target:10, stat:'totalTerritoriesConquered', reward:{type:'gold',amount:500,icon:'🪙'}, icon:'🏘️' },
+  { id:'t7', title:'Köy Ağası', desc:'50 toprak ele geçir.', target:50, stat:'totalTerritoriesConquered', reward:{type:'gold',amount:1000,icon:'🪙'}, icon:'🏡' },
+  { id:'t1', title:'İşgalci', desc:'100 toprak ele geçir.', target:100, stat:'totalTerritoriesConquered', reward:{type:'gold',amount:2000,icon:'🪙'}, icon:'🗺️' },
+  { id:'t8', title:'Bey', desc:'200 toprak ele geçir.', target:200, stat:'totalTerritoriesConquered', reward:{type:'wood',amount:2500,icon:'🪵'}, icon:'🏰' },
+  { id:'t2', title:'Fatih', desc:'500 toprak ele geçir.', target:500, stat:'totalTerritoriesConquered', reward:{type:'wood',amount:3000,icon:'🪵'}, icon:'🚩' },
+  { id:'t9', title:'Sultan', desc:'750 toprak ele geçir.', target:750, stat:'totalTerritoriesConquered', reward:{type:'gems',amount:60,icon:'💎'}, icon:'🌙' },
+  { id:'t3', title:'İmparator', desc:'1000 toprak ele geçir.', target:1000, stat:'totalTerritoriesConquered', reward:{type:'gems',amount:100,icon:'💎'}, icon:'🏛️' },
+  { id:'t10', title:'Hakan', desc:'2000 toprak ele geçir.', target:2000, stat:'totalTerritoriesConquered', reward:{type:'gems',amount:180,icon:'💎'}, icon:'🏯' },
+  { id:'t11', title:'Kağan', desc:'3000 toprak ele geçir.', target:3000, stat:'totalTerritoriesConquered', reward:{type:'gems',amount:250,icon:'💎'}, icon:'🛕' },
+  { id:'t4', title:'Cihan Hakimi', desc:'5000 toprak ele geçir.', target:5000, stat:'totalTerritoriesConquered', reward:{type:'gems',amount:300,icon:'💎'}, icon:'🌍' },
+  { id:'t12', title:'Yedi İklim', desc:'7000 toprak ele geçir.', target:7000, stat:'totalTerritoriesConquered', reward:{type:'gems',amount:700,icon:'💎'}, icon:'🌎' },
+  { id:'t5', title:'Evren Fatihi', desc:'10000 toprak ele geçir.', target:10000, stat:'totalTerritoriesConquered', reward:{type:'gems',amount:1000,icon:'💎'}, icon:'🌌' },
+  { id:'t13', title:'Multiverse', desc:'15000 toprak ele geçir.', target:15000, stat:'totalTerritoriesConquered', reward:{type:'gems',amount:2000,icon:'💎'}, icon:'🌠' },
+  { id:'b6', title:'İlk Kan', desc:'1 savaş kazan.', target:1, stat:'totalBattlesWon', reward:{type:'gold',amount:200,icon:'🪙'}, icon:'🩹' },
+  { id:'b7', title:'Çırak', desc:'5 savaş kazan.', target:5, stat:'totalBattlesWon', reward:{type:'gold',amount:800,icon:'🪙'}, icon:'🗡️' },
+  { id:'b1', title:'Kılıç Ustası', desc:'10 savaş kazan.', target:10, stat:'totalBattlesWon', reward:{type:'gold',amount:1500,icon:'🪙'}, icon:'⚔️' },
+  { id:'b8', title:'Onbaşı', desc:'25 savaş kazan.', target:25, stat:'totalBattlesWon', reward:{type:'wood',amount:1200,icon:'🪵'}, icon:'🎖️' },
+  { id:'b2', title:'Kanlı Ay', desc:'50 savaş kazan.', target:50, stat:'totalBattlesWon', reward:{type:'wood',amount:2500,icon:'🪵'}, icon:'🩸' },
+  { id:'b9', title:'Yüzbaşı', desc:'75 savaş kazan.', target:75, stat:'totalBattlesWon', reward:{type:'gems',amount:40,icon:'💎'}, icon:'🎗️' },
+  { id:'b10', title:'General', desc:'150 savaş kazan.', target:150, stat:'totalBattlesWon', reward:{type:'gems',amount:60,icon:'💎'}, icon:'👢' },
+  { id:'b3', title:'Savaş Lordu', desc:'200 savaş kazan.', target:200, stat:'totalBattlesWon', reward:{type:'gems',amount:80,icon:'💎'}, icon:'🔥' },
+  { id:'b11', title:'Mareşal', desc:'300 savaş kazan.', target:300, stat:'totalBattlesWon', reward:{type:'gems',amount:120,icon:'💎'}, icon:'🎩' },
+  { id:'b4', title:'Kabus', desc:'500 savaş kazan.', target:500, stat:'totalBattlesWon', reward:{type:'gems',amount:200,icon:'💎'}, icon:'👹' },
+  { id:'b12', title:'Kara Veba', desc:'750 savaş kazan.', target:750, stat:'totalBattlesWon', reward:{type:'gems',amount:300,icon:'💎'}, icon:'🦠' },
+  { id:'b5', title:'Kıyamet', desc:'1000 savaş kazan.', target:1000, stat:'totalBattlesWon', reward:{type:'gems',amount:400,icon:'💎'}, icon:'☠️' },
+  { id:'b13', title:'Mahşer', desc:'2000 savaş kazan.', target:2000, stat:'totalBattlesWon', reward:{type:'gems',amount:800,icon:'💎'}, icon:'💀' },
+  { id:'b14', title:'Hükümran', desc:'3000 savaş kazan.', target:3000, stat:'totalBattlesWon', reward:{type:'gems',amount:1500,icon:'💎'}, icon:'🌪️' },
+  { id:'n1', title:'Kürekçi', desc:'1 deniz savaşı kazan.', target:1, stat:'totalSeaWins', reward:{type:'gold',amount:300,icon:'🪙'}, icon:'🛶' },
+  { id:'n2', title:'Gemici', desc:'5 deniz savaşı kazan.', target:5, stat:'totalSeaWins', reward:{type:'gold',amount:800,icon:'🪙'}, icon:'⛵' },
+  { id:'n4', title:'Deniz Kurdu', desc:'10 deniz savaşı kazan.', target:10, stat:'totalSeaWins', reward:{type:'gold',amount:3000,icon:'🪙'}, icon:'🌊' },
+  { id:'n3', title:'Kaptan', desc:'25 deniz savaşı kazan.', target:25, stat:'totalSeaWins', reward:{type:'wood',amount:2500,icon:'🪵'}, icon:'🧭' },
+  { id:'n5', title:'Poseidon', desc:'50 deniz savaşı kazan.', target:50, stat:'totalSeaWins', reward:{type:'gems',amount:120,icon:'💎'}, icon:'🔱' },
+  { id:'n9', title:'Amiral', desc:'75 deniz savaşı kazan.', target:75, stat:'totalSeaWins', reward:{type:'gems',amount:200,icon:'💎'}, icon:'⚓' },
+  { id:'n6', title:'Deniz İmparatoru', desc:'100 deniz savaşı kazan.', target:100, stat:'totalSeaWins', reward:{type:'gems',amount:400,icon:'💎'}, icon:'🛥️' },
+  { id:'n10', title:'Leviathan', desc:'150 deniz savaşı kazan.', target:150, stat:'totalSeaWins', reward:{type:'gems',amount:600,icon:'💎'}, icon:'🐙' },
+  { id:'n11', title:'Derinlerin Efendisi', desc:'500 deniz savaşı kazan.', target:500, stat:'totalSeaWins', reward:{type:'gems',amount:2000,icon:'💎'}, icon:'🐋' },
+  { id:'n12', title:'Denizci', desc:'1 donanma yükselt.', target:1, stat:'totalNavyUpgrades', reward:{type:'gold',amount:200,icon:'🪙'}, icon:'⚓' },
+  { id:'n13', title:'Tayfa', desc:'5 donanma yükselt.', target:5, stat:'totalNavyUpgrades', reward:{type:'gold',amount:800,icon:'🪙'}, icon:'🛟' },
+  { id:'n7', title:'Amiral', desc:'10 donanma yükselt.', target:10, stat:'totalNavyUpgrades', reward:{type:'wood',amount:2000,icon:'🪵'}, icon:'🛳️' },
+  { id:'n14', title:'Reis', desc:'25 donanma yükselt.', target:25, stat:'totalNavyUpgrades', reward:{type:'gems',amount:60,icon:'💎'}, icon:'🧜' },
+  { id:'n8', title:'Büyük Amiral', desc:'50 donanma yükselt.', target:50, stat:'totalNavyUpgrades', reward:{type:'gems',amount:200,icon:'💎'}, icon:'⛵' },
+  { id:'n15', title:'Deniz Tanrısı', desc:'100 donanma yükselt.', target:100, stat:'totalNavyUpgrades', reward:{type:'gems',amount:500,icon:'💎'}, icon:'🌊' },
+  { id:'d5', title:'Dost', desc:'1 ittifak kur.', target:1, stat:'totalAlliancesFormed', reward:{type:'gold',amount:300,icon:'🪙'}, icon:'🤝' },
+  { id:'d6', title:'Dostane', desc:'5 ittifak kur.', target:5, stat:'totalAlliancesFormed', reward:{type:'gold',amount:800,icon:'🪙'}, icon:'👥' },
+  { id:'d1', title:'Diplomat', desc:'10 ittifak kur.', target:10, stat:'totalAlliancesFormed', reward:{type:'wood',amount:1500,icon:'🪵'}, icon:'🎩' },
+  { id:'d7', title:'Elçi', desc:'25 ittifak kur.', target:25, stat:'totalAlliancesFormed', reward:{type:'gems',amount:40,icon:'💎'}, icon:'📜' },
+  { id:'d2', title:'Barış Güvercini', desc:'50 ittifak kur.', target:50, stat:'totalAlliancesFormed', reward:{type:'gems',amount:60,icon:'💎'}, icon:'🕊️' },
+  { id:'d8', title:'Birleştirici', desc:'100 ittifak kur.', target:100, stat:'totalAlliancesFormed', reward:{type:'gems',amount:200,icon:'💎'}, icon:'🌐' },
+  { id:'d9', title:'Şüpheci', desc:'1 ittifak boz.', target:1, stat:'totalAlliancesBroken', reward:{type:'gold',amount:500,icon:'🪙'}, icon:'🤨' },
+  { id:'d3', title:'Hain', desc:'5 ittifak boz.', target:5, stat:'totalAlliancesBroken', reward:{type:'gold',amount:4000,icon:'🪙'}, icon:'🗡️' },
+  { id:'d10', title:'İki Yüzlü', desc:'10 ittifak boz.', target:10, stat:'totalAlliancesBroken', reward:{type:'gems',amount:50,icon:'💎'}, icon:'🎭' },
+  { id:'d4', title:'Yılan', desc:'25 ittifak boz.', target:25, stat:'totalAlliancesBroken', reward:{type:'gems',amount:100,icon:'💎'}, icon:'🐍' },
+  { id:'d11', title:'Kalleş', desc:'50 ittifak boz.', target:50, stat:'totalAlliancesBroken', reward:{type:'gems',amount:250,icon:'💎'}, icon:'🦂' },
+  { id:'k4', title:'Avcı', desc:'1 ülke yok et.', target:1, stat:'totalNationsDestroyed', reward:{type:'gold',amount:500,icon:'🪙'}, icon:'🎯' },
+  { id:'k5', title:'Katil', desc:'5 ülke yok et.', target:5, stat:'totalNationsDestroyed', reward:{type:'gold',amount:1500,icon:'🪙'}, icon:'🔪' },
+  { id:'k1', title:'Yok Edici', desc:'10 ülke yok et.', target:10, stat:'totalNationsDestroyed', reward:{type:'gold',amount:5000,icon:'🪙'}, icon:'💀' },
+  { id:'k6', title:'Yıkıcı', desc:'25 ülke yok et.', target:25, stat:'totalNationsDestroyed', reward:{type:'gems',amount:50,icon:'💎'}, icon:'💥' },
+  { id:'k2', title:'Katliam', desc:'50 ülke yok et.', target:50, stat:'totalNationsDestroyed', reward:{type:'gems',amount:80,icon:'💎'}, icon:'🩸' },
+  { id:'k7', title:'Kıyımcı', desc:'75 ülke yok et.', target:75, stat:'totalNationsDestroyed', reward:{type:'gems',amount:150,icon:'💎'}, icon:'☠️' },
+  { id:'k3', title:'Soykırım', desc:'100 ülke yok et.', target:100, stat:'totalNationsDestroyed', reward:{type:'gems',amount:250,icon:'💎'}, icon:'🔥' },
+  { id:'k8', title:'Yokoluş', desc:'200 ülke yok et.', target:200, stat:'totalNationsDestroyed', reward:{type:'gems',amount:700,icon:'💎'}, icon:'🌋' },
+  { id:'r5', title:'Meraklı', desc:'1 kez ülke değiştir.', target:1, stat:'totalRerollsUsed', reward:{type:'gold',amount:200,icon:'🪙'}, icon:'🎲' },
+  { id:'r1', title:'Şanslı', desc:'5 kez ülke değiştir.', target:5, stat:'totalRerollsUsed', reward:{type:'gold',amount:1000,icon:'🪙'}, icon:'🍀' },
+  { id:'r6', title:'Denemeci', desc:'10 kez ülke değiştir.', target:10, stat:'totalRerollsUsed', reward:{type:'gold',amount:1500,icon:'🪙'}, icon:'🔀' },
+  { id:'r2', title:'Kumarbaz', desc:'20 kez ülke değiştir.', target:20, stat:'totalRerollsUsed', reward:{type:'gems',amount:30,icon:'💎'}, icon:'🎰' },
+  { id:'r7', title:'Bağımlı', desc:'30 kez ülke değiştir.', target:30, stat:'totalRerollsUsed', reward:{type:'gems',amount:50,icon:'💎'}, icon:'🎯' },
+  { id:'r3', title:'Kader Kurbanı', desc:'50 kez ülke değiştir.', target:50, stat:'totalRerollsUsed', reward:{type:'gems',amount:80,icon:'💎'}, icon:'🃏' },
+  { id:'r8', title:'Kader Mahkumu', desc:'75 kez ülke değiştir.', target:75, stat:'totalRerollsUsed', reward:{type:'gems',amount:150,icon:'💎'}, icon:'🎴' },
+  { id:'r4', title:'Kaderin Efendisi', desc:'100 kez ülke değiştir.', target:100, stat:'totalRerollsUsed', reward:{type:'gems',amount:200,icon:'💎'}, icon:'🀄' },
+  { id:'r9', title:'Kader Ötesi', desc:'150 kez ülke değiştir.', target:150, stat:'totalRerollsUsed', reward:{type:'gems',amount:500,icon:'💎'}, icon:'🌟' },
+  { id:'s1', title:'Küçük Kral', desc:'Tek oyunda 50 toprak.', target:50, stat:'maxTerritoriesInOneGame', reward:{type:'gold',amount:800,icon:'🪙'}, icon:'👑' },
+  { id:'s2', title:'Bölge Lord', desc:'Tek oyunda 100 toprak.', target:100, stat:'maxTerritoriesInOneGame', reward:{type:'gold',amount:1500,icon:'🪙'}, icon:'🏰' },
+  { id:'s4', title:'Büyük İskender', desc:'Tek oyunda 250 toprak.', target:250, stat:'maxTerritoriesInOneGame', reward:{type:'gold',amount:3000,icon:'🪙'}, icon:'🏆' },
+  { id:'s17', title:'Hannibal', desc:'Tek oyunda 350 toprak.', target:350, stat:'maxTerritoriesInOneGame', reward:{type:'gems',amount:30,icon:'💎'}, icon:'🐘' },
+  { id:'s5', title:'Cengiz Han', desc:'Tek oyunda 500 toprak.', target:500, stat:'maxTerritoriesInOneGame', reward:{type:'gems',amount:50,icon:'💎'}, icon:'🏹' },
+  { id:'s18', title:'Timur', desc:'Tek oyunda 750 toprak.', target:750, stat:'maxTerritoriesInOneGame', reward:{type:'gems',amount:100,icon:'💎'}, icon:'⚔️' },
+  { id:'s6', title:'Napolyon', desc:'Tek oyunda 1000 toprak.', target:1000, stat:'maxTerritoriesInOneGame', reward:{type:'gems',amount:150,icon:'💎'}, icon:'🎩' },
+  { id:'s19', title:'Büyük Petro', desc:'Tek oyunda 1500 toprak.', target:1500, stat:'maxTerritoriesInOneGame', reward:{type:'gems',amount:300,icon:'💎'}, icon:'🐻' },
+  { id:'s20', title:'Dünya Fatihi', desc:'Tek oyunda 2000 toprak.', target:2000, stat:'maxTerritoriesInOneGame', reward:{type:'gems',amount:600,icon:'💎'}, icon:'🌍' },
+  { id:'s3', title:'Yükseliş', desc:'Tek oyunda %25 toprak.', target:25, stat:'maxPercentageInOneGame', reward:{type:'gold',amount:1200,icon:'🪙'}, icon:'📈' },
+  { id:'s7', title:'Yarım Dünya', desc:'Tek oyunda %50 toprak.', target:50, stat:'maxPercentageInOneGame', reward:{type:'gems',amount:200,icon:'💎'}, icon:'🌗' },
+  { id:'s21', title:'Üç Çeyrek', desc:'Tek oyunda %75 toprak.', target:75, stat:'maxPercentageInOneGame', reward:{type:'gems',amount:400,icon:'💎'}, icon:'🌖' },
+  { id:'s8', title:'Dünya Hakimi', desc:'Tek oyunda %100 toprak.', target:100, stat:'maxPercentageInOneGame', reward:{type:'gems',amount:1000,icon:'💎'}, icon:'🌌' },
+  { id:'s9', title:'Pasifist', desc:'Hiç savaşmadan kazan.', target:1, stat:'pacifistWins', reward:{type:'gems',amount:500,icon:'💎'}, icon:'🕊️' },
+  { id:'s10', title:'Yıldırım', desc:'Oyunu 15 turda kazan.', target:15, stat:'fastestWinTurn', reward:{type:'gems',amount:100,icon:'💎'}, icon:'⚡' },
+  { id:'s11', title:'Şimşek', desc:'Oyunu 10 turda kazan.', target:10, stat:'fastestWinTurn', reward:{type:'gems',amount:300,icon:'💎'}, icon:'🌩️' },
+  { id:'s12', title:'Fırtına', desc:'Oyunu 5 turda kazan.', target:5, stat:'fastestWinTurn', reward:{type:'gems',amount:1000,icon:'💎'}, icon:'🌪️' },
+  { id:'s13', title:'Askeri Deha', desc:'Tek oyunda 100 savaş kazan.', target:100, stat:'maxBattlesInOneGame', reward:{type:'gems',amount:250,icon:'💎'}, icon:'🎖️' },
+  { id:'s14', title:'Çelik Sinirler', desc:'%15 şansla savaş kazan.', target:1, stat:'clutchWins', reward:{type:'gems',amount:250,icon:'💎'}, icon:'🧊' },
+  { id:'s15', title:'Dünya Polisi', desc:'Aynı oyunda 5 ittifak kur.', target:1, stat:'maxAlliancesInOneGame', reward:{type:'gold',amount:1000,icon:'🪙'}, icon:'👮' },
+  { id:'s16', title:'Kral Yapıcı', desc:'Müttefiklerle kazan.', target:1, stat:'alliedWins', reward:{type:'gems',amount:50,icon:'💎'}, icon:'👑' }
+];
+
+const EVENT_ACHIEVEMENTS = [
+  { id:'ev1', title:'Etkinlik Avcısı', desc:'Etkinlik kazan 1.', target:1, stat:'eventWins', reward:{type:'gems',amount:100,icon:'💎'}, icon:'🎉' },
+  { id:'ev2', title:'Festival Fatihi', desc:'Etkinlik kazan 5.', target:5, stat:'eventWins', reward:{type:'gems',amount:300,icon:'💎'}, icon:'🎊' },
+  { id:'ev3', title:'Kutlama Ustası', desc:'Etkinlik kazan 10.', target:10, stat:'eventWins', reward:{type:'gems',amount:500,icon:'💎'}, icon:'🎆' },
+  { id:'ev4', title:'Şölen Kralı', desc:'Etkinlik kazan 25.', target:25, stat:'eventWins', reward:{type:'gems',amount:1000,icon:'💎'}, icon:'🎇' },
+  { id:'ev5', title:'Efsanevi Katılımcı', desc:'Etkinlik kazan 50.', target:50, stat:'eventWins', reward:{type:'gems',amount:2000,icon:'💎'}, icon:'🏮' },
+  { id:'ev6', title:'Etkinlik Tanrısı', desc:'Etkinlik kazan 100.', target:100, stat:'eventWins', reward:{type:'gems',amount:5000,icon:'💎'}, icon:'🎪' }
+];
+
+let achData = JSON.parse(localStorage.getItem('hs_achData_v4')) || { unlocked:{}, claimed:{} };
+function saveAchData() { try { localStorage.setItem('hs_achData_v4', JSON.stringify(achData)); } catch(e){} }
+function checkAchievements() {
+  ACHIEVEMENTS.forEach(a => {
+    let ok = false;
+    if (a.stat==='fastestWinTurn') {
+        if (globalStats.fastestWinTurn <= a.target) ok = true;
+    } else {
+        if ((globalStats[a.stat]||0) >= a.target) ok = true;
+    }
+    if (!achData.unlocked[a.id] && ok) { achData.unlocked[a.id]=true; showToast(`🏆 Başarım: ${a.title}`); }
+  });
+  saveAchData();
+}
+function openAchievements() { $('ach-modal').classList.add('show'); renderAchievements(); }
+function closeAchievements() { $('ach-modal').classList.remove('show'); }
+function renderAchievements() {
+  let html = '';
+  ACHIEVEMENTS.forEach(a => {
+    const u = achData.unlocked[a.id], c = achData.claimed[a.id];
+    let curr = globalStats[a.stat] || 0;
+    let pct = Math.min(100, (curr/a.target)*100);
+    let btn = c ? `<button class="ach-claim claimed" disabled>✅ Alındı</button>` : (u ? `<button class="ach-claim" onclick="claimAchievement('${a.id}','${a.reward.type}',${a.reward.amount})">🎁 Ödülü Al</button>` : `<button class="ach-claim" disabled>${curr}/${a.target}</button>`);
+    html += `<div class="ach-card ${u?'unlocked':''}"><div class="ach-icon">${a.icon}</div><div class="ach-info"><h4>${a.title}</h4><p>${a.desc}</p><div class="ach-progress"><div class="ach-fill" style="width:${pct}%"></div></div><div class="ach-reward">${a.reward.amount} ${a.reward.icon}</div>${btn}</div></div>`;
+  });
+  $('ach-list').innerHTML = html;
+}
+function claimAchievement(id, type, amount) {
+  if (achData.claimed[id]) return;
+  if (type==='gold') res.gold+=amount; if (type==='wood') res.wood+=amount; if (type==='gems') res.gems+=amount;
+  achData.claimed[id]=true; saveAchData(); saveRes(); updateResUI(); renderAchievements();
+}
+
+function getTimeLeft() {
+  let now = new Date(); let m = new Date(); m.setHours(24,0,0,0);
+  let diff = m - now; let h = Math.floor(diff/(1000*60*60)); let mi = Math.floor((diff%(1000*60*60))/(1000*60));
+  return `${h}s ${mi}d`;
+}
+const DAILY_POOL = [
+  { id:'d1', title:'İlk Zafer', desc:'1 oyun kazan.', target:1, stat:'gamesWon', reward:{type:'gold',amount:500,icon:'🪙'} },
+  { id:'d2', title:'Toprak Topla', desc:'10 toprak ele geçir.', target:10, stat:'territoriesConquered', reward:{type:'wood',amount:200,icon:'🪵'} },
+  { id:'d3', title:'Diplomasi', desc:'1 ittifak kur.', target:1, stat:'alliancesFormed', reward:{type:'gems',amount:10,icon:'💎'} },
+  { id:'d4', title:'Savaşçı', desc:'3 savaş kazan.', target:3, stat:'battlesWon', reward:{type:'gold',amount:400,icon:'🪙'} },
+  { id:'d5', title:'Fatih', desc:'2 oyun kazan.', target:2, stat:'gamesWon', reward:{type:'wood',amount:300,icon:'🪵'} }
+];
+const WEEKLY_POOL = [
+  { id:'w1', title:'Haftalık Fatih', desc:'5 oyun kazan.', target:5, stat:'gamesWon', reward:{type:'gold',amount:3000,icon:'🪙'} },
+  { id:'w2', title:'Haftalık İmparator', desc:'100 toprak ele geçir.', target:100, stat:'territoriesConquered', reward:{type:'wood',amount:1500,icon:'🪵'} },
+  { id:'w3', title:'Haftalık Amiral', desc:'Donanmayı Lv5 yap.', target:1, stat:'navyMaxed', reward:{type:'gems',amount:50,icon:'💎'} }
+];
+let taskData = JSON.parse(localStorage.getItem('hs_taskData_v4')) || {
+  lastDailyDate:"", lastWeeklyDate:"", activeDaily:[], activeWeekly:[],
+  stats:{ daily:{gamesWon:0,territoriesConquered:0,alliancesFormed:0,battlesWon:0,navyMaxed:0}, weekly:{gamesWon:0,territoriesConquered:0,alliancesFormed:0,battlesWon:0,navyMaxed:0} },
+  claimed:{}
+};
+function saveTasks() { try { localStorage.setItem('hs_taskData_v4', JSON.stringify(taskData)); } catch(e){} }
+function getWeekNumber() { let d=new Date(), s=new Date(d.getFullYear(),0,1), diff=d-s, w=604800000; return d.getFullYear()+"-W"+Math.ceil((diff+s.getDay()*86400000)/w); }
+function checkTaskResets() {
+  let today = new Date().toDateString(), wk = getWeekNumber(), ch = false;
+  if (taskData.lastDailyDate!==today) { taskData.lastDailyDate=today; taskData.activeDaily=[...DAILY_POOL].sort(()=>0.5-Math.random()).slice(0,3); for(let k in taskData.stats.daily)taskData.stats.daily[k]=0; ch=true; }
+  if (taskData.lastWeeklyDate!==wk) { taskData.lastWeeklyDate=wk; taskData.activeWeekly=[...WEEKLY_POOL].sort(()=>0.5-Math.random()).slice(0,3); for(let k in taskData.stats.weekly)taskData.stats.weekly[k]=0; ch=true; }
+  if (ch) saveTasks();
+}
+function trackStat(stat, amount=1) {
+  if(taskData.stats.daily[stat]!==undefined) taskData.stats.daily[stat]+=amount;
+  if(taskData.stats.weekly[stat]!==undefined) taskData.stats.weekly[stat]+=amount;
+  saveTasks();
+  const map = { 'gamesWon':'totalGamesWon','territoriesConquered':'totalTerritoriesConquered','battlesWon':'totalBattlesWon','alliancesFormed':'totalAlliancesFormed','alliancesBroken':'totalAlliancesBroken','navyUpgrades':'totalNavyUpgrades','seaWins':'totalSeaWins','rerollsUsed':'totalRerollsUsed','nationsDestroyed':'totalNationsDestroyed' };
+  if (map[stat]) { globalStats[map[stat]]+=amount; saveGlobalStats(); checkAchievements(); }
+}
+function openEvents() { checkTaskResets(); $('events-modal').classList.add('show'); renderEvents(); }
+function closeEvents() { $('events-modal').classList.remove('show'); }
+function renderEvents() {
+  let h1 = `<h3>📅 Günlük</h3>`, h2 = `<h3>🗓️ Haftalık</h3>`;
+  const card = (t, daily) => {
+    let c = daily ? taskData.stats.daily[t.stat] : taskData.stats.weekly[t.stat];
+    let done = c>=t.target, cl = taskData.claimed[t.id];
+    let pct = Math.min(100,(c/t.target)*100);
+    let btn = cl ? `<button class="claim-btn" disabled>✅ (${getTimeLeft()})</button>` : (done ? `<button class="claim-btn" onclick="claimTaskReward('${t.id}','${t.reward.type}',${t.reward.amount})">🎁 Ödülü Al</button>` : `<button class="claim-btn" disabled>Devam</button>`);
+    return `<div class="task-card"><h4>${t.title}</h4><p>${t.desc} (${c}/${t.target})</p><div class="task-reward">${t.reward.amount} ${t.reward.icon}</div><div class="progress-bar"><div class="progress-fill" style="width:${pct}%"></div></div>${btn}</div>`;
+  };
+  taskData.activeDaily.forEach(t => h1 += card(t, true));
+  taskData.activeWeekly.forEach(t => h2 += card(t, false));
+  let h3 = `<h3>🎉 Gelecek Etkinlikler</h3>`;
+  EVENT_ACHIEVEMENTS.forEach(e => {
+    h3 += `<div class="task-card" style="opacity:0.75;border-style:dashed;">
+      <h4>${e.icon} ${e.title}</h4>
+      <p>🔒 Etkinlik sistemi açıldığında aktif olacak.</p>
+      <div class="task-reward">${e.reward.amount} ${e.reward.icon}</div>
+      <div class="progress-bar"><div class="progress-fill" style="width:0%"></div></div>
+      <button class="claim-btn" disabled>🔒 Yakında</button>
+    </div>`;
+  });
+  $('events-list').innerHTML = `<div class="event-column">${h1}</div><div class="event-column">${h2}</div><div class="event-column" style="min-width:220px;">${h3}</div>`;
+}
+function claimTaskReward(id, type, amount) {
+  if (taskData.claimed[id]) return;
+  if (type==='gold') res.gold+=amount; if (type==='wood') res.wood+=amount; if (type==='gems') res.gems+=amount;
+  taskData.claimed[id]=true; saveTasks(); saveRes(); updateResUI(); renderEvents();
+}
+
+const CHALLENGE_POOL = [
+  { id:'ch1', title:'İzlanda Fethi', desc:'İzlanda ile kazan.', type:'country', target:'İzlanda', icon:'🇮🇸', reward:{amount:50} },
+  { id:'ch2', title:'Yıldırım', desc:'15 turda bitir.', type:'turns', target:15, icon:'⚡', reward:{amount:40} },
+  { id:'ch3', title:'Deniz Hakimi', desc:'Donanma Lv5 yap.', type:'navy', target:5, icon:'⚓', reward:{amount:30} },
+  { id:'ch4', title:'Pasifist', desc:'Hiç savaşmadan kazan.', type:'pacifist', target:0, icon:'🕊️', reward:{amount:80} },
+  { id:'ch5', title:'Kanlı Fetih', desc:'20 savaş kazanarak bitir.', type:'battles', target:20, icon:'⚔️', reward:{amount:60} },
+  { id:'ch6', title:'Mega İmparatorluk', desc:'Tek oyunda 500 toprak.', type:'territory', target:500, icon:'🗺️', reward:{amount:40} },
+  { id:'ch7', title:'Rusya', desc:'Rusya ile kazan.', type:'country', target:'Rusya', icon:'🇷🇺', reward:{amount:50} },
+  { id:'ch8', title:'Brezilya', desc:'Brezilya ile kazan.', type:'country', target:'Brezilya', icon:'🇧🇷', reward:{amount:50} },
+  { id:'ch9', title:'Zorlu Zafer', desc:'Zor modda kazan.', type:'hardwin', target:1, icon:'🛡️', reward:{amount:100} },
+  { id:'ch10', title:'ABD', desc:'ABD ile kazan.', type:'country', target:'ABD', icon:'🇺🇸', reward:{amount:50} },
+  { id:'ch11', title:'Çin', desc:'Çin ile kazan.', type:'country', target:'Çin', icon:'🇨🇳', reward:{amount:50} },
+  { id:'ch12', title:'Hızlı Zafer', desc:'10 turda bitir.', type:'turns', target:10, icon:'🌩️', reward:{amount:150} }
+];
+let challengeData = JSON.parse(localStorage.getItem('hs_challengeData_v4')) || { lastDate:"", active:[], completed:[], claimed:[] };
+function saveChallengeData() { try { localStorage.setItem('hs_challengeData_v4', JSON.stringify(challengeData)); } catch(e){} }
+function checkChallengeReset() {
+  let today = new Date().toDateString();
+  if (challengeData.lastDate!==today) {
+    challengeData.lastDate=today; challengeData.active=[...CHALLENGE_POOL].sort(()=>0.5-Math.random()).slice(0,3);
+    challengeData.completed=[]; challengeData.claimed=[]; saveChallengeData();
+  }
+}
+function openChallenges() { checkChallengeReset(); $('challenge-modal').classList.add('show'); renderChallenges(); }
+function closeChallenges() { $('challenge-modal').classList.remove('show'); }
+function renderChallenges() {
+  let html = '';
+  challengeData.active.forEach(c => {
+    const comp = challengeData.completed.includes(c.id), cl = challengeData.claimed.includes(c.id);
+    let btn = cl ? `<button class="challenge-btn claimed" disabled>✅ Alındı</button>` : (comp ? `<button class="challenge-btn" onclick="claimChallenge('${c.id}')">🎁 Ödülü Al</button>` : `<button class="challenge-btn" disabled>Tamamlanmadı</button>`);
+    html += `<div class="challenge-card ${comp?'completed':''}"><div class="challenge-icon">${c.icon}</div><div class="challenge-info"><h4>${c.title}</h4><p>${c.desc}</p><div class="challenge-reward">${c.reward.amount} 💎</div>${btn}</div></div>`;
+  });
+  $('challenge-list').innerHTML = html;
+}
+function claimChallenge(id) {
+  if (challengeData.claimed.includes(id)) return;
+  let c = CHALLENGE_POOL.find(x=>x.id===id); if (!c) return;
+  res.gems += c.reward.amount; challengeData.claimed.push(id); saveChallengeData(); saveRes(); updateResUI(); renderChallenges();
+  showToast(`💎 ${c.reward.amount} Elmas!`);
+}
+function checkChallengeSuccess() {
+  challengeData.active.forEach(c => {
+    if (challengeData.completed.includes(c.id)) return;
+    let ok = false;
+    if (c.type==='country') { if (names[playerId]===c.target) ok=true; }
+    else if (c.type==='turns') { if (turn<=c.target) ok=true; }
+    else if (c.type==='navy') { if (navy[playerId]>=c.target) ok=true; }
+    else if (c.type==='pacifist') { if (globalStats.battlesInCurrentGame===0) ok=true; }
+    else if (c.type==='battles') { if (globalStats.battlesInCurrentGame>=c.target) ok=true; }
+    else if (c.type==='territory') { if (globalStats.maxTerritoriesInOneGame>=c.target) ok=true; }
+    else if (c.type==='hardwin') { if (selectedDiff==='hard') ok=true; }
+    if (ok) { challengeData.completed.push(c.id); saveChallengeData(); showToast(`⚔️ ${c.title}!`); }
+  });
+}
+
+// ==== MAĞAZA: KALICI + TÜKETİLEBİLİR AYRIMI ====
+const SHOP_POOL = [
+  // KALICI (consumable:false)
+  { id:'navy1', title:'⚓ Donanma Lv1', desc:'Her oyuna Lv1 donanma ile başla.', cost:150, type:'gems', icon:'💎', consumable:false },
+  { id:'navy2', title:'⚓x2 Donanma Lv2', desc:'Her oyuna Lv2 donanma ile başla.', cost:500, type:'gems', icon:'💎', consumable:false },
+  { id:'navy3', title:'⚓x3 Donanma Lv3', desc:'Her oyuna Lv3 donanma ile başla.', cost:1500, type:'gems', icon:'💎', consumable:false },
+  { id:'navy4', title:'⚓x4 Donanma Lv4', desc:'Her oyuna Lv4 donanma ile başla.', cost:4000, type:'gems', icon:'💎', consumable:false },
+  { id:'navy5', title:'⚓x5 Donanma Lv5', desc:'Her oyuna Lv5 donanma ile başla.', cost:10000, type:'gems', icon:'💎', consumable:false },
+  { id:'commando', title:'🎖️ Özel Kuvvetler', desc:'Kalıcı +%20 saldırı kazanma.', cost:8000, type:'wood', icon:'🪵', consumable:false },
+  { id:'fortress', title:'🏰 Kale', desc:'Kalıcı +%20 savunma.', cost:15000, type:'gold', icon:'🪙', consumable:false },
+  { id:'blitz', title:'⚡ Yıldırım Savaşı', desc:'Her oyunda ilk 5 tur +%30 saldırı.', cost:5000, type:'wood', icon:'🪵', consumable:false },
+  { id:'medic', title:'🏥 Savaş Hekimi', desc:'Kalıcı %50 daha az kayıp.', cost:12000, type:'gold', icon:'🪙', consumable:false },
+  { id:'cheat1', title:'🎯 Keskin Nişancı', desc:'Kalıcı +%25 kazanma.', cost:8000, type:'gems', icon:'💎', consumable:false },
+  { id:'god1', title:'⚡ Tanrı Modu', desc:'Kalıcı +%30 saldırı +%30 savunma.', cost:15000, type:'gems', icon:'💎', consumable:false },
+  { id:'luck1', title:'🍀 Şanslı Gün', desc:'Her oyunda +1 ücretsiz reroll.', cost:200, type:'gems', icon:'💎', consumable:false },
+  { id:'vet1', title:'🎖️ Gazi', desc:'Kalıcı +%10 toprak kazanımı.', cost:1500, type:'gems', icon:'💎', consumable:false },
+  { id:'reroll1', title:'🎲 Şans +1', desc:'Kalıcı +1 reroll (en yüksek paket geçerli).', cost:3000, type:'gold', icon:'🪙', consumable:false },
+  { id:'reroll2', title:'🎲x2 Şans +2', desc:'Kalıcı +2 (en yüksek paket geçerli).', cost:5500, type:'gold', icon:'🪙', consumable:false },
+  { id:'reroll3', title:'🎲x3 Şans +3', desc:'Kalıcı +3 (en yüksek paket geçerli).', cost:8000, type:'gold', icon:'🪙', consumable:false },
+  { id:'reroll4', title:'🎲x4 Şans +4', desc:'Kalıcı +4 (en yüksek paket geçerli).', cost:12000, type:'gold', icon:'🪙', consumable:false },
+  { id:'reroll5', title:'🎲x5 Şans +5', desc:'Kalıcı +5 (en yüksek paket geçerli).', cost:16000, type:'gold', icon:'🪙', consumable:false },
+
+  // TÜKETİLEBİLİR (consumable:true)
+  { id:'gold1', title:'💰 Altın +500', desc:'Anında +500 Altın.', cost:30, type:'gems', icon:'💎', consumable:true },
+  { id:'gold2', title:'💰 Altın +1000', desc:'Anında +1000 Altın.', cost:50, type:'gems', icon:'💎', consumable:true },
+  { id:'gold3', title:'💰 Altın +2500', desc:'Anında +2500 Altın.', cost:120, type:'gems', icon:'💎', consumable:true },
+  { id:'gold4', title:'💰 Altın +5000', desc:'Anında +5000 Altın.', cost:250, type:'gems', icon:'💎', consumable:true },
+  { id:'mag1', title:'🧲 Mıknatıs +500/+500', desc:'Anında +500 Altın +500 Odun.', cost:200, type:'gems', icon:'💎', consumable:true },
+  { id:'mag2', title:'🧲 Mıknatıs +1500/+1500', desc:'Anında +1500 Altın +1500 Odun.', cost:500, type:'gems', icon:'💎', consumable:true },
+  { id:'nuke1', title:'💣 Nükleer Bomba', desc:'Sonraki oyunda 1 rakibi yok et.', cost:300, type:'gems', icon:'💎', consumable:true },
+  { id:'nuke2', title:'💣💣 Çifte Bomba', desc:'Sonraki oyunda 2 rakibi yok et.', cost:800, type:'gems', icon:'💎', consumable:true },
+  { id:'nuke3', title:'☢️ Kıyamet Bombası', desc:'Sonraki oyunda tüm rakiplere %30 hasar.', cost:2500, type:'gems', icon:'💎', consumable:true },
+  { id:'bonus1', title:'🎁 Günlük Hediye', desc:'Anında +500 Altın +100 Odun.', cost:0, type:'gold', icon:'🎁', consumable:true },
+  { id:'bonus2', title:'💎 Elmas Kesesi', desc:'Anında +50 Elmas.', cost:100, type:'gold', icon:'🪙', consumable:true },
+  { id:'bonus3', title:'🪵 Odun Sandığı', desc:'Anında +2000 Odun.', cost:50, type:'gems', icon:'💎', consumable:true }
+];
+
+function getShopItems() { return SHOP_POOL; }
+
+function openShop() { checkShopReset(); $('shop-modal').classList.add('show'); renderShop(); }
+function closeShop() { $('shop-modal').classList.remove('show'); }
+
+function renderShop() {
+  updateResUI();
+  const items = getShopItems();
+  let html = '';
+  items.forEach(it => {
+    // Kalıcı eşya daha önce alınmışsa kilitli (dönem yenilense bile satın alınamaz)
+    const isOwned = !it.consumable && purchased[it.id];
+    const canAfford = res[it.type] >= it.cost;
+    let btnText;
+    if (isOwned) btnText = '✅ Sahipsin';
+    else btnText = `${it.icon} ${it.cost}`;
+    let btnClass = (isOwned || !canAfford) ? 'disabled' : '';
+    const badge = it.consumable
+      ? '<span class="stock-badge" style="background:#2d6cdf">TÜKETİLEBİLİR</span>'
+      : '<span class="stock-badge" style="background:#2fa35b">KALICI</span>';
+    html += `<div class="shop-item"><div><h4>${it.title} ${badge}</h4><p>${it.desc}</p></div><button class="buy-btn ${btnClass}" ${btnClass==='disabled'?'disabled':''} onclick="buyItem('${it.id}','${it.type}',${it.cost})">${btnText}</button></div>`;
+  });
+  $('shop-items').innerHTML = html;
+}
+
+function buyItem(id, type, cost) {
+  const item = SHOP_POOL.find(x => x.id === id);
+  if (!item) return;
+  if (!item.consumable && purchased[id]) return; // Kalıcı zaten sahip
+  if (res[type] < cost) return;
+  res[type] -= cost;
+
+  if (item.consumable) {
+    // Tüketilebilir — anında kaynak veya sayaç
+    if (id === 'bonus1') { res.gold += 500; res.wood += 100; }
+    else if (id === 'bonus2') { res.gems += 50; }
+    else if (id === 'bonus3') { res.wood += 2000; }
+    else if (id === 'gold1') { res.gold += 500; }
+    else if (id === 'gold2') { res.gold += 1000; }
+    else if (id === 'gold3') { res.gold += 2500; }
+    else if (id === 'gold4') { res.gold += 5000; }
+    else if (id === 'mag1') { res.gold += 500; res.wood += 500; }
+    else if (id === 'mag2') { res.gold += 1500; res.wood += 1500; }
+    else if (id === 'nuke1') { pendingNukes.nuke1++; savePendingNukes(); }
+    else if (id === 'nuke2') { pendingNukes.nuke2++; savePendingNukes(); }
+    else if (id === 'nuke3') { pendingNukes.nuke3++; savePendingNukes(); }
+  } else {
+    // Kalıcı — purchased'e yaz, tekrar alınamaz
+    purchased[id] = true;
+    savePurchased();
+  }
+
+  saveRes(); renderShop(); updateResUI();
+  showToast(`✅ ${item.title} alındı!`);
+}
+
+function scaleMenu() {
+  const container = $('main-menu');
+  if(!container) return;
+  const scale = Math.min(window.innerWidth/1000, window.innerHeight/550)*0.95;
+  container.style.transform = `scale(${scale})`;
+}
+window.addEventListener('resize', scaleMenu);
+window.addEventListener('orientationchange', () => setTimeout(()=>{resize(); scaleMenu();}, 200));
+
+function startGameFromMenu() {
+  $('menu-container').classList.add('hidden'); $('game-ui').classList.add('show');
+  $('overlay').classList.remove('hidden'); $('setupCard').style.display='block';
+  $('endCard').style.display='none'; $('rerollCard').style.display='none';
+  setTimeout(resize, 100);
+}
+
+function inPoly(x, y, rings) {
+  let inside = false;
+  for (const ring of rings) {
+    for (let i=0, j=ring.length-1; i<ring.length; j=i++) {
+      const [xi,yi] = ring[i], [xj,yj] = ring[j];
+      if ((yi>y)!==(yj>y) && x < (xj-xi)*(y-yi)/(yj-yi)+xi) inside = !inside;
+    }
+  }
+  return inside;
+}
+
+function rasterize() {
+  const feats = am5geodata_worldLow.features.map(f => {
+    const g = f.geometry;
+    let polys = g.type==='Polygon' ? [g.coordinates] : g.coordinates;
+    const wrap = polys.some(p => p.some(r => {
+      let lo=1e9, hi=-1e9; r.forEach(([x])=>{if(x<lo)lo=x;if(x>hi)hi=x;}); return hi-lo>180;
+    }));
+    if (wrap) polys = polys.map(p => p.map(r => r.map(([x,y]) => [x<0?x+360:x, y])));
+    let minX=1e9,maxX=-1e9,minY=1e9,maxY=-1e9;
+    polys.forEach(p => p.forEach(r => r.forEach(([x,y])=>{if(x<minX)minX=x;if(x>maxX)maxX=x;if(y<minY)minY=y;if(y>maxY)maxY=y;})));
+    return { name:f.properties.name||'?', polys, wrap, minX, maxX, minY, maxY };
+  });
+  M = feats.length;
+  names = [''].concat(feats.map(f => f.name));
+  colors = [''].concat(feats.map((_, i) => {
+    let hue = (i * 137.508) % 360;
+    if (hue >= 180 && hue <= 260) hue = (hue + 120) % 360;
+    return `hsl(${hue}, 75%, 55%)`;
+  }));
+  gridBase = new Int16Array(W*H);
+  for (let y=0; y<H; y++) {
+    const lat = LAT_N - (y+0.5)*(LAT_N-LAT_S)/H;
+    for (let x=0; x<W; x++) {
+      const lon = -180 + (x+0.5)*360/W;
+      let owner = 0;
+      for (let f=0; f<M && !owner; f++) {
+        const F = feats[f]; const sLon = F.wrap && lon<0 ? lon+360 : lon;
+        if (sLon<F.minX || sLon>F.maxX || lat<F.minY || lat>F.maxY) continue;
+        for (const poly of F.polys) if (inPoly(sLon, lat, poly)) { owner=f+1; break; }
+      }
+      gridBase[y*W+x] = owner;
+    }
+  }
+}
+
+function shuffle(a) { for (let i=a.length-1; i>0; i--) { const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; }
+function allied(a, b) { return group[a]!==0 && group[a]===group[b]; }
+function members(g) { let c=0; for(let i=1;i<=M;i++) if(group[i]===g) c++; return c; }
+function maxAlly() { return Math.floor((botIds.length+1)/2); }
+function addLog(msg) { logLines.unshift(msg); logLines = logLines.slice(0,3); $('log').innerHTML = logLines.map(m => `<div>${m}</div>`).join(''); }
+
+const nbrs8 = (idx) => {
+  const x = idx % W, y = (idx / W) | 0;
+  const r = [];
+  for(let dy=-1; dy<=1; dy++) {
+    for(let dx=-1; dx<=1; dx++) {
+      if(dx===0 && dy===0) continue;
+      const nx = x+dx, ny = y+dy;
+      if(nx>=0 && ny>=0 && nx<W && ny<H) r.push(ny*W + nx);
+    }
+  }
+  return r;
+};
+
+function setupGameVars() {
+  grid = gridBase.slice(); baseCells = new Int32Array(M+1);
+  for (let i=0; i<grid.length; i++) if (grid[i]) baseCells[grid[i]]++;
+  counts = new Int32Array(M+1); coastCnt = new Int32Array(M+1);
+  navy = new Int8Array(M+1); group = new Int32Array(M+1);
+  diff = new Array(M+1).fill(null); landTotal = 0;
+  for (let i=0; i<grid.length; i++) if (grid[i]!==0) landTotal++;
+  landNbr = Array.from({length:M+1}, ()=>new Set());
+}
+
+function prepareBotAndPlayer(botCount, difficulty) {
+  const lands = []; for (let i=1; i<=M; i++) if (baseCells && baseCells[i]>0) lands.push(i);
+  if (lands.length === 0) return false;
+  botCount = Math.max(1, Math.min(botCount, lands.length - 1));
+  shuffle(lands); pendingBotIds = lands.slice(0, botCount);
+  pendingBotIds.forEach(b => diff[b] = difficulty);
+  do { tempPlayerId = lands[Math.floor(Math.random()*lands.length)]; } while (pendingBotIds.includes(tempPlayerId));
+  return true;
+}
+
+function showRerollModal() {
+  $('setupCard').style.display='none'; $('endCard').style.display='none';
+  $('rerollCard').style.display='block'; $('overlay').classList.remove('hidden');
+  $('rerollName').textContent = names[tempPlayerId]; $('rerollLeft').textContent = rerollsLeft; $('rerollBtn').disabled = rerollsLeft===0;
+}
+
+// BİRİKME YOK: en yüksek paket geçerli
+function getRerollBonus() {
+  let maxBonus = 0;
+  for (let i=1; i<=5; i++) if (purchased['reroll'+i] && i > maxBonus) maxBonus = i;
+  return maxBonus;
+}
+
+function startActualGame() {
+  playerId = tempPlayerId; botIds = pendingBotIds;
+  turn = 1; selected = playerId; over = false; groupSeq = 1; logLines = []; isBotTurn = false;
+  globalStats.battlesInCurrentGame = 0; globalStats.alliancesInCurrentGame = 0;
+  recompute();
+
+  colors[playerId] = '#ff0033';
+  const BOT_COLORS = ['#00e5ff','#a200ff','#ffea00','#00ff66','#ff8c00','#ff00ff','#ffffff','#8b0000','#008080','#b8860b','#ff6b9d','#4a90e2','#7ed321','#ffb74d','#ba68c8'];
+  for (let i=0; i<botIds.length; i++) colors[botIds[i]] = BOT_COLORS[i%BOT_COLORS.length];
+
+  isIsland = new Array(M+1).fill(false);
+  for (let i = 1; i <= M; i++) {
+      if (counts[i] > 0 && landNbr[i] && landNbr[i].size === 0) {
+          isIsland[i] = true;
+      }
+  }
+
+  if (purchased.navy5) navy[playerId]=5;
+  else if (purchased.navy4) navy[playerId]=4;
+  else if (purchased.navy3) navy[playerId]=3;
+  else if (purchased.navy2) navy[playerId]=2;
+  else if (purchased.navy1) navy[playerId]=1;
+
+  if (isIsland[playerId] && navy[playerId] === 0) navy[playerId] = 1;
+  for (const b of botIds) if (isIsland[b] && navy[b] === 0) navy[b] = 1;
+
+  // NUKE — pendingNukes sayaçlarından tüketilir
+  if (pendingNukes.nuke3 > 0) {
+    for (const b of botIds) { if (counts[b]>0) { for (let i=0; i<W*H; i++) if (grid[i]===b && Math.random()<0.3) { grid[i]=0; } } }
+    addLog(`☢️ Kıyamet bombası rakipleri vurdu!`); recompute();
+    pendingNukes.nuke3--; savePendingNukes();
+  }
+  if (pendingNukes.nuke2 > 0) {
+    let targets = [...botIds].filter(b => counts[b]>0); shuffle(targets);
+    for (let k=0; k<2 && k<targets.length; k++) { let target = targets[k]; for (let i=0; i<W*H; i++) if (grid[i]===target) grid[i]=playerId; }
+    addLog(`💣💣 Çifte bomba 2 rakibi yok etti!`); recompute();
+    pendingNukes.nuke2--; savePendingNukes();
+  }
+  if (pendingNukes.nuke1 > 0) {
+    let targets = [...botIds].filter(b => counts[b]>0);
+    if (targets.length>0) { let target = targets[Math.floor(Math.random()*targets.length)]; for (let i=0; i<W*H; i++) if (grid[i]===target) grid[i]=playerId; addLog(`💣 Nükleer bomba ${names[target]} ülkesini yok etti!`); recompute(); }
+    pendingNukes.nuke1--; savePendingNukes();
+  }
+
+  scale = fitScale * 2.0; centerMap();
+  $('overlay').classList.add('hidden'); addLog(`Oyun Başladı! Ülken: ${names[playerId]}`);
+  updateHud(); updatePanel(); needDraw = true;
+  saveGameState();
+
+  if (tut.active) {
+    const step = TUT_STEPS[tut.i];
+    if (step && step.kind === 'setup') {
+      while (tut.i < TUT_STEPS.length && TUT_STEPS[tut.i].kind === 'setup') tut.i++;
+      setTimeout(() => showTutStep(tut.i), 400);
+    }
+  }
+}
+
+function recompute() {
+  counts.fill(0); coastCnt.fill(0); adj = Array.from({length:M+1}, ()=>new Set());
+  if (!landNbr) landNbr = Array.from({length:M+1}, ()=>new Set());
+  for (let i=0; i<=M; i++) landNbr[i].clear();
+  for (let y=0; y<H; y++) for (let x=0; x<W; x++) {
+    const i=y*W+x, o=grid[i]; if (!o) continue;
+    counts[o]++;
+    const coast = (x>0&&grid[i-1]===0)||(x<W-1&&grid[i+1]===0)||(y>0&&grid[i-W]===0)||(y<H-1&&grid[i+W]===0);
+    if (coast) coastCnt[o]++;
+    for (let dy=-1; dy<=1; dy++) {
+      const ny=y+dy; if (ny<0||ny>=H) continue;
+      for (let dx=-1; dx<=1; dx++) {
+        const nx=x+dx; if (nx<0||nx>W-1) continue;
+        const b = grid[ny*W+nx]; if (b && b!==o) { adj[o].add(b); landNbr[o].add(b); landNbr[b].add(o); }
+      }
+    }
+  }
+}
+
+function getAttackBonus(a) {
+  let bonus = 0;
+  if (a===playerId) {
+    if (purchased.commando) bonus += 0.20;
+    if (purchased.god1) bonus += 0.30;
+    if (purchased.cheat1) bonus += 0.25;
+    if (purchased.blitz && turn <= 5) bonus += 0.30;
+  }
+  return bonus;
+}
+function getDefenseBonus(a) {
+  let bonus = 0;
+  if (a===playerId) {
+    if (purchased.fortress) bonus += 0.20;
+    if (purchased.god1) bonus += 0.30;
+  }
+  return bonus;
+}
+
+function winChance(a, d) {
+  const r = counts[a]/(counts[a]+counts[d]);
+  let chance = Math.min(0.65, Math.max(0.40, 0.5+(r-0.5)*0.8));
+  chance += getAttackBonus(a);
+  chance -= getDefenseBonus(d);
+  return Math.min(0.95, Math.max(0.05, chance));
+}
+function canLandAttack(a, d) { return a!==d && counts[a]>0 && counts[d]>0 && adj[a].has(d) && !allied(a, d); }
+function canSeaAttack(a, d) { return a!==d && counts[a]>0 && counts[d]>0 && navy[a]===5 && !adj[a].has(d) && coastCnt[d]>0 && !allied(a, d); }
+
+function transfer(from, to, k, sea) {
+  const target = sea ? 0 : to;
+  const isSeed = i => {
+    if (grid[i]!==from) return false;
+    const x=i%W, y=(i/W)|0;
+    return (x>0&&grid[i-1]===target)||(x<W-1&&grid[i+1]===target)||(y>0&&grid[i-W]===target)||(y<H-1&&grid[i+W]===target);
+  };
+  const seed = () => { const s=[]; for(let i=0;i<W*H;i++) if(isSeed(i)) s.push(i); return s; };
+  let queue = seed(), moved = 0;
+  while (moved<k) {
+    if (!queue.length) { queue=seed(); if(!queue.length) break; }
+    const i = queue.shift(); if (grid[i]!==from) continue;
+    grid[i] = to; moved++;
+    for (const nb of nbrs8(i)) {
+        if (grid[nb]===from) queue.push(nb);
+    }
+  }
+  return moved;
+}
+
+function attack(a, d, k) {
+  const sea = !adj[a].has(d);
+  if (!(sea ? canSeaAttack(a, d) : canLandAttack(a, d))) return { ok:false, msg:'Bu saldırı yapılamaz' };
+  let chance = winChance(a, d);
+  k = Math.max(1, Math.min(k, counts[a]));
+  let msg;
+  if (Math.random()<chance) {
+    let mult = 1;
+    if (a===playerId && purchased.vet1) mult = 1.1;
+    const m = transfer(d, a, Math.round(Math.min(k, counts[d])*mult), sea);
+    msg = `${names[a]} → ${names[d]}: ${m} kare ele geçirdi`;
+    if (a===playerId) vibrate(50);
+    if (a===playerId) {
+      trackStat('territoriesConquered', m); trackStat('battlesWon');
+      if (sea) trackStat('seaWins'); if (counts[d]===0) trackStat('nationsDestroyed');
+      globalStats.battlesInCurrentGame++;
+      if (chance <= 0.15) { globalStats.clutchWins = (globalStats.clutchWins||0) + 1; saveGlobalStats(); checkAchievements(); }
+      let myTotal=0; for(let i=1;i<=M;i++) if(i===playerId||(group[playerId]&&group[i]===group[playerId])) myTotal+=counts[i];
+      if(myTotal>(globalStats.maxTerritoriesInOneGame||0)) { globalStats.maxTerritoriesInOneGame=myTotal; saveGlobalStats(); checkAchievements(); }
+      if(globalStats.battlesInCurrentGame>(globalStats.maxBattlesInOneGame||0)) { globalStats.maxBattlesInOneGame=globalStats.battlesInCurrentGame; saveGlobalStats(); checkAchievements(); }
+    }
+  } else if (sea) {
+    if (a===playerId) vibrate(20); msg = `${names[a]} deniz saldırısında ${names[d]}'e yenildi`;
+  } else {
+    if (a===playerId) vibrate([30,50,30]);
+    let lossMultiplier = (a===playerId && purchased.medic) ? 0.5 : 1;
+    const m = transfer(a, d, Math.round(Math.min(k, counts[a]) * lossMultiplier), false);
+    msg = `${names[a]}, ${names[d]}'e ${m} kare kaybetti`;
+  }
+  recompute(); return { ok:true, msg };
+}
+
+function req(a, L) { return baseCells[a] + Math.max(L, Math.ceil(baseCells[a]*0.05*L)); }
+
+function canUpgrade(a) {
+  if (navy[a] >= 5) return false;
+  if (isIsland && isIsland[a]) return true;
+  return counts[a] >= req(a, navy[a]+1) && coastCnt[a]>0;
+}
+
+function upgrade(a) {
+  if (coastCnt[a]===0 && !(isIsland && isIsland[a])) return { ok:false, msg:`${names[a]} denize sınır değil` };
+  if (navy[a]>=5) return { ok:false, msg:'Maks seviye' };
+  if (!canUpgrade(a)) return { ok:false, msg:'Yeterli toprak yok' };
+  navy[a]++;
+  if (a===playerId) { trackStat('navyUpgrades'); if (navy[a]===5) trackStat('navyMaxed'); }
+  return { ok:true, msg:`${names[a]} donanma Lv${navy[a]}` };
+}
+
+function breakAlliance(a, t) {
+  if (group[a] && group[a] === group[t]) {
+    const g = group[a];
+    group[t] = 0;
+    if (members(g) < 2) for(let i=1;i<=M;i++) if(group[i]===g) group[i]=0;
+    if (a===playerId) trackStat('alliancesBroken');
+    return { ok:true, msg:`${names[a]} - ${names[t]} ittifakı bozuldu` };
+  }
+  return { ok:false, msg:'Zaten müttefik değilsiniz' };
+}
+
+function toggleAlliance(a, t) {
+  if (group[a] && group[a]===group[t]) {
+    return breakAlliance(a, t);
+  }
+  if (group[t]) return { ok:false, msg:'Hedef başka ittifakta' };
+  if (!adj[a].has(t)) return { ok:false, msg:'Sadece komşularla' };
+  const g = group[a] || groupSeq; const size = group[a] ? members(g) : 1;
+  if (size+1 > maxAlly()) return { ok:false, msg:`Limit: ${maxAlly()}` };
+  if (!group[a]) groupSeq++;
+  group[a] = g; group[t] = g;
+  if (a===playerId) {
+    trackStat('alliancesFormed'); globalStats.alliancesInCurrentGame++;
+    if(globalStats.alliancesInCurrentGame>(globalStats.maxAlliancesInOneGame||0)) { globalStats.maxAlliancesInOneGame=globalStats.alliancesInCurrentGame; saveGlobalStats(); checkAchievements(); }
+  }
+  return { ok:true, msg:`${names[a]} - ${names[t]} ittifak kuruldu` };
+}
+
+async function playerAct(fn) {
+  if (over || isBotTurn) return;
+  const r = fn(); addLog(r.msg);
+  if (!r.ok) return;
+  saveGameState();
+
+  if (tut.active) {
+    const wf = TUT_STEPS[tut.i]?.waitFor;
+    if (wf === 'attackClicked') { advanceTut(); return; }
+    if (wf === 'endTurnClicked') { advanceTut(); }
+  }
+
+  await endTurn();
+}
+
+function showBotToast(title, body, type) {
+  const el = $('bot-toast');
+  el.innerHTML = `<div class="toast-title">${title}</div><div class="toast-body">${body}</div>`;
+  el.className = 'show ' + (type || '');
+}
+function hideBotToast() { $('bot-toast').className = ''; }
+
+async function botAttackWithAnim(b, t, k) {
+  const beforeB = counts[b];
+  const beforeT = counts[t];
+  botAttackerId = b; botDefenderId = t; needDraw = true;
+  showBotToast(`🤖 ${names[b]}`, `→ ${names[t]}'e saldırıyor...`, 'info');
+  await sleep(appSettings.fastBots ? 600 : 1200);
+  const r = attack(b, t, k);
+  if (!r.ok) { botAttackerId = 0; botDefenderId = 0; needDraw = true; return; }
+  const gained = counts[b] - beforeB;
+  const lost = beforeT - counts[t];
+  if (gained > 0) showBotToast(`🏆 ${names[b]} KAZANDI`, `${names[t]}'den ${gained} kare ele geçirdi!`, 'win');
+  else if (lost > 0) showBotToast(`💀 ${names[b]} KAYBETTİ`, `${names[t]}'e ${lost} kare kaybetti.`, 'lose');
+  else showBotToast(`💨 ${names[b]} Yenilgi`, `Deniz savaşı kaybedildi (kayıp yok)`, 'lose');
+  addLog(r.msg); updateHud();
+  await sleep(appSettings.fastBots ? 800 : 2000);
+  botAttackerId = 0; botDefenderId = 0; needDraw = true;
+}
+
+async function botUpgradeWithAnim(b) {
+  const r = upgrade(b);
+  if (r.ok) {
+    showBotToast(`🤖 ${names[b]}`, `⚓ Donanma Lv${navy[b]}'e yükseltildi`, 'info');
+    addLog(r.msg);
+    recompute(); updateHud();
+    await sleep(appSettings.fastBots ? 600 : 1200);
+  }
+}
+
+async function botAllianceWithAnim(b, t) {
+  const r = toggleAlliance(b, t);
+  if (r.ok) {
+    showBotToast(`🤖 ${names[b]}`, `🤝 ${names[t]} ile ittifak kurdu`, 'info');
+    addLog(r.msg);
+    await sleep(appSettings.fastBots ? 600 : 1200);
+  }
+}
+
+async function endTurn() {
+  isBotTurn = true;
+  updateHud(); updatePanel();
+  hideBotToast();
+
+  if (!tut.active) {
+    for (const b of botIds) {
+      if (!over && counts[b]>0) {
+        try {
+          if (appSettings.camFollow) { centerOnCountry(b); needDraw = true; await sleep(300); }
+          await botTurn(b);
+        } catch(e) { console.error('Bot error:', e); }
+        updateHud(); updatePanel();
+      }
+    }
+  } else {
+    await sleep(300);
+  }
+
+  hideBotToast();
+  botAttackerId = 0; botDefenderId = 0;
+  isBotTurn = false;
+  turn++; recompute();
+
+  if (counts[playerId]===0) return endGame(false, 'Tüm topraklarını kaybettin.');
+  let activeBots = botIds.filter(b => counts[b] > 0);
+  if (activeBots.length === 0) return endGame(true, 'Haritadaki tüm rakipleri yok ettin!');
+
+  let mine = 0;
+  for (let i=1; i<=M; i++) if (i===playerId||(group[playerId]&&group[i]===group[playerId])) mine += counts[i];
+  if (mine===landTotal) return endGame(true, 'Tüm dünyaya hakim oldun!');
+
+  let pct = Math.floor((mine/landTotal)*100);
+  if(pct>(globalStats.maxPercentageInOneGame||0)) { globalStats.maxPercentageInOneGame=pct; saveGlobalStats(); checkAchievements(); }
+
+  if (counts[selected]===0) selected = playerId;
+  if (appSettings.camFollow) centerOnCountry(playerId);
+  updateHud(); updatePanel(); needDraw = true;
+  saveGameState();
+}
+
+async function botTurn(b) {
+  const d = diff[b], mine = counts[b];
+  if (mine===0) return;
+  const hard = d==='hard', med = d==='medium';
+  const nb = [...adj[b]].filter(t => counts[t]>0 && !allied(b, t));
+
+  if (canUpgrade(b) && Math.random() < (hard?0.9:med?0.6:0.3)) {
+    await botUpgradeWithAnim(b);
+    return;
+  }
+
+  if (d==='easy') {
+    if (nb.length && Math.random()<0.7) {
+      const t = nb[Math.floor(Math.random()*nb.length)];
+      const k = Math.max(1, Math.floor(mine*(0.3+Math.random()*0.4)));
+      await botAttackWithAnim(b, t, k);
+    }
+    return;
+  }
+
+  nb.sort((x,y) => counts[x]-counts[y]);
+
+  if (nb.length>0) {
+    let weak = undefined;
+    if (hard) {
+      weak = nb.find(t => counts[t] < mine * 0.8);
+    } else {
+      weak = nb.find(t => counts[t]<mine);
+    }
+    if (weak!==undefined) {
+      let commit;
+      if (hard) {
+        const ratio = mine/Math.max(1, counts[weak]);
+        commit = Math.floor(mine*(ratio>2?0.9:0.8));
+      } else {
+        commit = Math.floor(mine*(0.5+Math.random()*0.3));
+      }
+      commit = Math.max(1, Math.min(mine, commit));
+      await botAttackWithAnim(b, weak, commit);
+      return;
+    }
+    if (hard || (med && Math.random()<0.5)) {
+      const strong = nb.filter(t => counts[t] > mine * 1.5).sort((x,y) => counts[y]-counts[x])[0];
+      if (strong!==undefined && !allied(b, strong) && Math.random()<(hard?0.6:0.3)) {
+         await botAllianceWithAnim(b, strong);
+         return;
+      }
+    }
+    if (hard || Math.random()<0.5) {
+      const t = nb[0];
+      const k = Math.max(1, Math.floor(mine*(hard?0.6:0.4)));
+      await botAttackWithAnim(b, t, k);
+      return;
+    }
+  }
+
+  if (navy[b]===5) {
+    const seas = [];
+    for (let i=1; i<=M; i++) if (counts[i]>0 && coastCnt[i]>0 && i!==b && !adj[b].has(i) && !allied(b, i)) seas.push(i);
+    seas.sort((x,y) => counts[x]-counts[y]);
+    if (seas.length && Math.random()<(hard?0.8:0.4)) {
+      await botAttackWithAnim(b, seas[0], Math.ceil(mine*0.5));
+      return;
+    }
+  }
+}
+
+function saveGameState() {
+  if (over || !grid || isBotTurn) return;
+  try {
+    const state = {
+      grid: Array.from(grid), navy: Array.from(navy), group: Array.from(group),
+      diff: diff, botIds: botIds, playerId: playerId, turn: turn, selected: selected,
+      groupSeq: groupSeq, landTotal: landTotal, M: M,
+      rerollsLeft: rerollsLeft, selectedDiff: selectedDiff, selectedBotCount: selectedBotCount,
+      battlesInGame: globalStats.battlesInCurrentGame, alliancesInGame: globalStats.alliancesInCurrentGame,
+      colors: colors, isIsland: isIsland, savedAt: Date.now()
+    };
+    localStorage.setItem('ww_gameState_v1', JSON.stringify(state));
+  } catch(e) {}
+}
+
+function loadGameState() {
+  try {
+    const saved = localStorage.getItem('ww_gameState_v1');
+    if (!saved) return false;
+    const state = JSON.parse(saved);
+    if (!state.grid || state.grid.length !== W*H || !state.playerId) {
+      localStorage.removeItem('ww_gameState_v1'); return false;
+    }
+    grid = new Uint8Array(state.grid); navy = new Int8Array(state.navy); group = new Int32Array(state.group);
+    diff = state.diff; botIds = state.botIds; playerId = state.playerId; turn = state.turn;
+    selected = state.selected; groupSeq = state.groupSeq;
+    landTotal = state.landTotal; M = state.M; rerollsLeft = state.rerollsLeft;
+    selectedDiff = state.selectedDiff; selectedBotCount = state.selectedBotCount;
+    globalStats.battlesInCurrentGame = state.battlesInGame || 0;
+    globalStats.alliancesInCurrentGame = state.alliancesInGame || 0;
+    if (state.colors) colors = state.colors;
+
+    baseCells = new Int32Array(M+1);
+    for (let i=0; i<grid.length; i++) if (grid[i]) baseCells[grid[i]]++;
+    counts = new Int32Array(M+1); coastCnt = new Int32Array(M+1);
+    landNbr = Array.from({length:M+1}, ()=>new Set());
+    recompute();
+
+    if (state.isIsland) isIsland = state.isIsland;
+    else {
+        isIsland = new Array(M+1).fill(false);
+        for (let i = 1; i <= M; i++) if (counts[i] > 0 && landNbr[i] && landNbr[i].size === 0) isIsland[i] = true;
+    }
+    over = false; isBotTurn = false;
+
+    $('menu-container').classList.add('hidden'); $('game-ui').classList.add('show');
+    $('overlay').classList.add('hidden'); $('setupCard').style.display = 'none';
+    $('rerollCard').style.display = 'none'; $('endCard').style.display = 'none';
+
+    scale = fitScale * 2.0; centerOnCountry(playerId);
+    updateHud(); updatePanel(); needDraw = true;
+    showToast(`Oyun yüklendi! Tur ${turn}`, 3000);
+    return true;
+  } catch(e) { localStorage.removeItem('ww_gameState_v1'); return false; }
+}
+
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden' && !over && playerId > 0 && !isBotTurn) saveGameState();
+});
+window.addEventListener('beforeunload', () => { if (!over && playerId > 0 && !isBotTurn) saveGameState(); });
+
+function endGame(win, text) {
+  over = true;
+  hideBotToast();
+  botAttackerId = 0; botDefenderId = 0;
+  localStorage.removeItem('ww_gameState_v1');
+
+  if (win) {
+    try {
+      trackStat('gamesWon');
+      if(selectedDiff==='hard') { globalStats.hardGamesWon++; saveGlobalStats(); checkAchievements(); }
+      if(turn<globalStats.fastestWinTurn) { globalStats.fastestWinTurn=turn; saveGlobalStats(); checkAchievements(); }
+      if(globalStats.battlesInCurrentGame===0) { globalStats.pacifistWins=(globalStats.pacifistWins||0)+1; saveGlobalStats(); checkAchievements(); }
+      if(group[playerId]!==0 && members(group[playerId])>1) { globalStats.alliedWins=(globalStats.alliedWins||0)+1; saveGlobalStats(); checkAchievements(); }
+      // NOT: gold/mag artık kalıcı eşya değil — zafer ödülü yok
+      checkChallengeSuccess();
+    } catch(e) {}
+  }
+
+  const endCard = $('endCard');
+  endCard.className = 'card ' + (win ? 'win' : 'lose');
+  $('endIcon').textContent = win ? '🏆' : '💀';
+  $('endTitle').textContent = win ? 'ZAFER!' : 'YENİLGİ';
+  $('endTitle').style.color = win ? 'var(--gold)' : '#ff5555';
+  $('endText').textContent = text;
+
+  let myLand = 0;
+  for (let i=1; i<=M; i++) if (i===playerId||(group[playerId]&&group[i]===group[playerId])) myLand += counts[i];
+  $('statTurn').textContent = turn;
+  $('statLand').textContent = myLand;
+  $('statBattles').textContent = globalStats.battlesInCurrentGame || 0;
+
+  $('setupCard').style.display='none'; $('rerollCard').style.display='none'; endCard.style.display='block';
+  $('overlay').classList.remove('hidden');
+}
+
+function updateHud() {
+  let mine = 0;
+  for (let i=1; i<=M; i++) if (i===playerId||(group[playerId]&&group[i]===group[playerId])) mine += counts[i];
+  $('hud1').textContent = `Tur ${turn} · ${names[playerId]} · %${(100*mine/landTotal).toFixed(1)}`;
+  const size = group[playerId] ? members(group[playerId]) : 1;
+  $('hud2').textContent = `Donanma Lv ${navy[playerId]}/5 · İttifak ${size}/${maxAlly()}`;
+}
+
+function addBtn(text, onclick, disabled, cls) {
+  const b = document.createElement('button'); b.textContent = text; b.disabled = !!disabled;
+  b.className = 'game-btn ' + (cls||''); if (onclick) b.onclick = onclick; $('pBtns').appendChild(b);
+}
+
+function updatePanel() {
+  const panel = $('panel');
+  if (!selected || over || !counts) { panel.classList.remove('show'); return; }
+  panel.classList.add('show');
+  const s = selected, p = playerId;
+  $('pName').textContent = names[s] + (s===p ? ' (Senin ülken)' : '');
+
+  let rel;
+  if (s===p) rel='Senin'; else if (allied(p,s)) rel='Müttefik'; else if (adj[p].has(s)) rel='Komşu';
+  else if (coastCnt[s]>0) rel = navy[p]===5 ? 'Deniz hedefi' : 'Deniz (Lv5 gerekli)'; else rel='Erişilemez';
+  const owner = s===p ? '' : (diff[s] ? ` · Bot` : '');
+
+  let extra = '';
+  if (s!==p && !allied(p,s) && counts[p]>0) {
+    let c = Math.round(winChance(p, s)*100);
+    extra = ` · Şans: <b style="color:${c>=50?'#2fa35b':'#d64545'}">%${c}</b>`;
+  }
+  $('pMeta').innerHTML = `Kare: <b>${counts[s]}</b> · ⚓${navy[s]}/5 · ${rel}${owner}${extra}`;
+
+  $('pBtns').innerHTML = ''; $('sliderWrap').style.display = 'none';
+
+  if (isBotTurn) {
+    let lastLog = logLines[0] || 'Botlar oynuyor...';
+    $('pBtns').innerHTML = `<button class="game-btn gray" disabled>🤖 ${lastLog}</button>`;
+    return;
+  }
+
+  if (s===p) {
+    if (!isIsland[p] && coastCnt[p]===0) {
+      addBtn('⚓ Denize sınır yok', null, true);
+    } else if (navy[p]<5) {
+      const nxt = navy[p]+1;
+      addBtn(`⚓ Lv${navy[p]}→${nxt} (${counts[p]}/${req(p,nxt)})`, () => playerAct(()=>upgrade(playerId)), !canUpgrade(p), 'green');
+    } else addBtn('⚓ Lv5 (Maks)', null, true);
+    addBtn('⏭️ Geç', () => playerAct(()=>({ok:true, msg:'Tur geçildi'})), false, 'gray');
+    return;
+  }
+  if (allied(p,s)) {
+    addBtn('💔 İttifakı Boz', () => playerAct(()=>breakAlliance(playerId, selected)), false, 'gray');
+    addBtn('⏭️ Geç', () => playerAct(()=>({ok:true, msg:'Tur geçildi'})), false, 'gray');
+    return;
+  }
+  const canAtk = canLandAttack(p,s) || canSeaAttack(p,s);
+  if (canAtk) {
+    const sl = $('slider'); sl.max = counts[p]; sl.value = Math.min(Number(sl.value)||1, counts[p]);
+    if (sl.value<1) sl.value = Math.max(1, Math.floor(counts[p]/2));
+    $('sliderWrap').style.display='block'; updateSliderLabel();
+    addBtn(`⚔ Saldır`, () => playerAct(()=>attack(playerId, selected, Number($('slider').value))), false, 'red');
+  } else {
+    addBtn(navy[p]===5 || adj[p].has(s) ? '⚔ Saldıramaz' : '⚔ Lv5 gerekli', null, true);
+  }
+  if (adj[p].has(s)) addBtn('🤝 İttifak', () => playerAct(()=>toggleAlliance(playerId, selected)), false, 'green');
+  addBtn('⏭️ Geç', () => playerAct(()=>({ok:true, msg:'Tur geçildi'})), false, 'gray');
+}
+
+function updateSliderLabel() { $('sLabel').textContent = `Kare: ${$('slider').value}/${counts[playerId]}`; }
+$('slider').addEventListener('input', updateSliderLabel);
+
+function selectCountry(id) {
+  selected = id;
+  $('slider').value = Math.max(1, Math.floor(counts[playerId]/2));
+  updatePanel();
+  needDraw = true;
+
+  if (tut.active) {
+    const step = TUT_STEPS[tut.i];
+    if (step) {
+      if (step.waitFor === 'countrySelected' && id === playerId) { setTimeout(advanceTut, 300); }
+      else if (step.waitFor === 'neighborSelected' && id !== playerId && adj[playerId] && adj[playerId].has(id)) { setTimeout(advanceTut, 300); }
+    }
+  }
+}
+
+function draw() {
+  needDraw = false; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const style = getComputedStyle(document.body);
+  const seaColor = style.getPropertyValue('--map-sea').trim() || '#8fd3f2';
+  const shallowColor = style.getPropertyValue('--map-shallow').trim() || '#bfe9fb';
+  ctx.fillStyle = seaColor; ctx.fillRect(0, 0, cw, ch);
+  if (!grid) return;
+
+  let bm = 0.16;
+  if (appSettings.border==='thin') bm = 0.08;
+  if (appSettings.border==='thick') bm = 0.25;
+
+  const s = scale;
+  const x0 = Math.max(0, Math.floor(-ox/s)), x1 = Math.min(W-1, Math.floor((cw-ox)/s));
+  const y0 = Math.max(0, Math.floor(-oy/s)), y1 = Math.min(H-1, Math.floor((ch-oy)/s));
+  const g = s>=4 ? Math.max(0.6, s*0.07) : 0;
+  const nbs = selected ? adj[selected] : null;
+  const pg = group[playerId];
+  const isAnimating = botAttackerId > 0 && botDefenderId > 0;
+
+  for (let y=y0; y<=y1; y++) for (let x=x0; x<=x1; x++) {
+    const i=y*W+x, o=grid[i];
+    const px = ox+x*s, py = oy+y*s;
+    ctx.fillStyle = o ? colors[o] : shallowColor;
+    ctx.fillRect(px+g, py+g, s-2*g, s-2*g);
+    if (o) {
+      if (!isAnimating && o===selected) ctx.fillStyle = 'rgba(255,255,255,.35)';
+      else if (!isAnimating && nbs && nbs.has(o)) ctx.fillStyle = 'rgba(255,224,58,.45)';
+      else if (!isAnimating && pg && group[o]===pg) ctx.fillStyle = 'rgba(61,220,132,.35)';
+      else continue;
+      ctx.fillRect(px+g, py+g, s-2*g, s-2*g);
+    }
+  }
+
+  if (isAnimating) {
+    ctx.fillStyle = 'rgba(0,0,0,0.5)';
+    ctx.fillRect(0, 0, cw, ch);
+    const pulse = (Math.sin(Date.now() / 150) + 1) / 2;
+    for (let y=y0; y<=y1; y++) for (let x=x0; x<=x1; x++) {
+      const i=y*W+x, o=grid[i];
+      if (o === botAttackerId || o === botDefenderId) {
+        const px = ox+x*s, py = oy+y*s;
+        ctx.fillStyle = colors[o];
+        ctx.fillRect(px+g, py+g, s-2*g, s-2*g);
+        if (o === botAttackerId) ctx.strokeStyle = `rgba(255, 220, 0, ${0.5 + pulse * 0.5})`;
+        else ctx.strokeStyle = `rgba(255, 50, 50, ${0.5 + pulse * 0.5})`;
+        ctx.lineWidth = Math.max(1, s*0.2);
+        ctx.strokeRect(px+0.5, py+0.5, s-1, s-1);
+      }
+    }
+  }
+
+  if (s>=2.5 && !isAnimating) {
+    const t = Math.max(1, s*bm);
+    for (let y=y0; y<=y1; y++) for (let x=x0; x<=x1; x++) {
+      const i=y*W+x, o=grid[i]; if (!o) continue;
+      const px = ox+x*s, py = oy+y*s;
+      if (x<W-1 && grid[i+1] && grid[i+1]!==o) {
+        ctx.fillStyle = (o===playerId||grid[i+1]===playerId) ? '#ffffff' : '#222';
+        ctx.fillRect(px+s-t/2, py, t, s);
+      }
+      if (y<H-1 && grid[i+W] && grid[i+W]!==o) {
+        ctx.fillStyle = (o===playerId||grid[i+W]===playerId) ? '#ffffff' : '#222';
+        ctx.fillRect(px, py+s-t/2, s, t);
+      }
+    }
+  }
+}
+
+function loop() { if (needDraw || botAttackerId > 0) draw(); requestAnimationFrame(loop); }
+const pts = new Map(); let startX=0, startY=0, dragging=false, pinchD=0, gestured=false;
+const dist2 = () => { const [a,b] = [...pts.values()]; return Math.hypot(a.x-b.x, a.y-b.y); };
+const mid2 = () => { const [a,b] = [...pts.values()]; return { x:(a.x+b.x)/2, y:(a.y+b.y)/2 }; };
+
+function clampView() {
+  const mw = W*scale, mh = H*scale;
+  ox = mw<cw ? (cw-mw)/2 : Math.min(0, Math.max(cw-mw, ox));
+  oy = mh<ch ? (ch-mh)/2 : Math.min(0, Math.max(ch-mh, oy));
+}
+function centerMap() { clampView(); needDraw = true; }
+
+function centerOnCountry(id) {
+  let sx=0, sy=0, n=0;
+  for (let i=0; i<W*H; i++) if (grid[i]===id) { sx += i%W; sy += (i/W)|0; n++; }
+  if (n===0) return;
+  const targetScale = Math.min(cw/W, ch/H) * 2.2;
+  scale = Math.min(60, Math.max(fitScale*0.9, targetScale));
+  ox = (cw/2) - (sx/n)*scale;
+  oy = (ch/2) - (sy/n)*scale;
+  clampView();
+  needDraw = true;
+}
+
+function zoomAt(sx, sy, f) {
+  const ns = Math.min(60, Math.max(fitScale*0.9, scale*f));
+  const r = ns/scale; ox = sx-(sx-ox)*r; oy = sy-(sy-oy)*r;
+  scale = ns; clampView(); needDraw = true;
+}
+
+function tap(x, y) {
+  if (isBotTurn) return;
+  const cx = Math.floor((x-ox)/scale), cy = Math.floor((y-oy)/scale);
+  if (cx<0 || cy<0 || cx>=W || cy>=H || !grid) return;
+  let o = grid[cy*W+cx];
+  if (!o) {
+    for (let r=1; r<=2; r++) {
+      for (let dy=-r; dy<=r; dy++) {
+        for (let dx=-r; dx<=r; dx++) {
+          const nx = cx+dx, ny = cy+dy;
+          if (nx>=0 && ny>=0 && nx<W && ny<H && grid[ny*W+nx]) { o = grid[ny*W+nx]; break; }
+        }
+        if (o) break;
+      }
+      if (o) break;
+    }
+  }
+  if (!o) { addLog('Okyanus seçildi'); return; }
+  selectCountry(o);
+}
+
+cv.addEventListener('pointerdown', e => {
+  cv.setPointerCapture(e.pointerId); pts.set(e.pointerId, { x:e.clientX, y:e.clientY });
+  if (pts.size===1) { startX=e.clientX; startY=e.clientY; dragging=false; gestured=false; }
+  if (pts.size===2) { gestured=true; pinchD=dist2(); }
+});
+cv.addEventListener('pointermove', e => {
+  if (!pts.has(e.pointerId)) return;
+  const prev = pts.get(e.pointerId); const cur = { x:e.clientX, y:e.clientY };
+  pts.set(e.pointerId, cur);
+  if (pts.size===1) {
+    if (!dragging && Math.hypot(cur.x-startX, cur.y-startY)>8) dragging = true;
+    if (dragging) { ox += cur.x-prev.x; oy += cur.y-prev.y; clampView(); needDraw = true; }
+  } else if (pts.size===2) {
+    const d = dist2(), m = mid2(); if (pinchD>0) zoomAt(m.x, m.y, d/pinchD); pinchD = d;
+  }
+});
+function endPointer(e) {
+  const wasSingle = pts.size===1; pts.delete(e.pointerId);
+  if (wasSingle && !dragging && !gestured && e.type==='pointerup') tap(e.clientX, e.clientY);
+  if (pts.size===0) { dragging=false; gestured=false; }
+}
+cv.addEventListener('pointerup', endPointer); cv.addEventListener('pointercancel', endPointer);
+cv.addEventListener('wheel', e => { e.preventDefault(); zoomAt(e.clientX, e.clientY, e.deltaY<0?1.12:1/1.12); }, { passive:false });
+
+function resize() {
+  dpr = window.devicePixelRatio || 1;
+  const wrapper = $('rotate-wrapper');
+  cw = wrapper.clientWidth; ch = wrapper.clientHeight;
+  cv.width = cw*dpr; cv.height = ch*dpr;
+  cv.style.width = '100%'; cv.style.height = '100%';
+  fitScale = Math.min(cw/W, ch/H); if (scale<fitScale) scale = fitScale;
+  clampView(); needDraw = true;
+  if (tut.active) setTimeout(() => showTutStep(tut.i), 150);
+}
+window.addEventListener('resize', resize);
+window.addEventListener('orientationchange', () => setTimeout(resize, 200));
+
+function showToast(msg) {
+  const t = document.createElement('div'); t.textContent = msg;
+  t.style.cssText = 'position:fixed;top:20px;left:50%;transform:translateX(-50%);background:var(--gold);color:#000;padding:10px 20px;border-radius:8px;font-weight:bold;z-index:99999;box-shadow:0 5px 15px rgba(0,0,0,0.5);font-family:sans-serif;transition:opacity 0.5s;';
+  document.body.appendChild(t); setTimeout(() => { t.style.opacity='0'; setTimeout(()=>t.remove(), 500); }, 3000);
+}
+
+const TUT_STEPS = [
+  { kind:'welcome', icon:'🎖️', title:'HOŞ GELDİN KAPTAN, {name}!', body:'Dünya seni bekliyor. Sana 1 dakikada her şeyi göstereceğim. Hazırsan başla!', btn:'▶️ Başla' },
+  { kind:'menu', target:'.mm-profile', title:'👤 Profil', text:'Sağ üstteki profil kartına tıklayabilirsin. Buradan ismini değiştirebilirsin.' },
+  { kind:'menu', target:'.mm-resources', title:'🪙 Kaynakların', text:'Altın, Odun ve Elmas. Mağazada güçlendirici eşya almak için kullanılır. Oyun kazanınca kazanırsın.' },
+  { kind:'menu', target:'.mm-btn[data-tut="yeni"]', title:'⚔️ Yeni Oyun', text:'Yeni bir savaş başlatmak için bu butonu kullanacaksın.' },
+  { kind:'menu', target:'.mm-btn[data-tut="etkinlik"]', title:'🎯 Etkinlikler', text:'Günlük ve haftalık görevler. Bedava ödüller kazanmak için takip et!' },
+  { kind:'menu', target:'.mm-btn[data-tut="basarim"]', title:'🏆 Başarımlar', text:'Kalıcı hedefler. Her başarımda büyük ödüller (genelde elmas) kazanırsın.' },
+  { kind:'menu', target:'.mm-icon-btn[data-tut="magaza"]', title:'🛒 Mağaza', text:'Altın ve elmasla ülkeni güçlendirici eşyalar al: donanma, saldırı bonusu, nükleer bomba...' },
+  { kind:'menu', target:'.mm-icon-btn[data-tut="meydan"]', title:'⚔️ Meydan Okumalar', text:'Her gün değişen özel görevler. Elmas ödüllü.' },
+  { kind:'menu', target:'.mm-btn[data-tut="ayarlar"]', title:'⚙️ Ayarlar', text:'Tema, titreşim, rehber ve veri sıfırlama burada. Veri sıfırlama tüm ilerlemeni siler!' },
+  { kind:'action', icon:'⚔️', title:'ŞİMDİ OYNA', body:'Menüyü öğrendin. Şimdi bir savaş başlatalım!', btn:'⚔️ Oyuna Başla', action:'startGame' },
+  { kind:'setup', target:'#botCountRow', title:'🤖 Bot Sayısı', text:'Kaç rakip istersin? İlk kez oynuyorsan 3 iyi bir başlangıç.' },
+  { kind:'setup', target:'#diffRow', title:'⚔️ Zorluk', text:'Kolay = pasif botlar. Orta = dengeli. Zor = acımasız ve akıllı.' },
+  { kind:'setup', target:'#startBtn', title:'🎮 Başla', text:'Hazırsan "Oyuna Başla"ya bas. Rastgele bir ülke atanır — dilersen 3 kez değiştirebilirsin.' },
+  { kind:'game-country', targetCountry:'player', title:'📍 Ülken', text:'İşte harita! Kırmızı çerçeveli ülke senin: {country}. Diğer renkli ülkeler rakipler.' },
+  { kind:'game-country', targetCountry:'player', title:'👆 Ülkene Tıkla', text:'Alt paneli açmak için önce kendi ülkene tıkla.', waitFor:'countrySelected' },
+  { kind:'game-ui', target:'#panel', title:'📊 Ülke Paneli', text:'Kare sayısı, donanma seviyesi ve eylem butonları burada.' },
+  { kind:'game-ui', target:'#pBtns', title:'⚓ Donanma', text:'Donanmayı Lv5\'e çıkarırsan denizden uzaktaki ülkelere saldırabilirsin. Ada isen Lv1 ile başlarsın.' },
+  { kind:'game-country', targetCountry:'neighbor', title:'🎯 Düşman Seç', text:'Şimdi sarı çerçeveli komşulardan birine tıkla (saldırı hedefi).', waitFor:'neighborSelected' },
+  { kind:'game-ui', target:'#pBtns', title:'⚔️ Saldır', text:'Kırmızı "Saldır" butonuna bas. Slider ile kaç kare göndereceğini seç. Ne kadar çok gönderirsen o kadar risk.', waitFor:'attackClicked' },
+  { kind:'game-ui', target:'#pBtns', title:'⏭️ Tur Geç', text:'Normalde "Geç" deyince botlar oynar. Ama şimdilik rehberdeyiz, sıra sana kalsın.', waitFor:'endTurnClicked' },
+  { kind:'welcome', icon:'🎉', title:'TEBRİKLER KAPTAN!', body:'<ul><li>🤝 Komşularınla ittifak kur, güçlen</li><li>🎯 Etkinlikleri takip et, bedava ödüller</li><li>🏆 Başarımları aç, elmas kazan</li><li>🛒 Mağazadan güçlendirici al</li></ul>', btn:'⚔️ Savaşa Devam Et', isEnd:true }
+];
+
+const tut = { active: false, i: 0, targetRect: null };
+
+function isRotated() { return window.matchMedia('(orientation: portrait)').matches; }
+
+function getTargetLocalRect(el) {
+  const r = el.getBoundingClientRect();
+  if (!isRotated()) {
+    return { left: r.left, top: r.top, right: r.right, bottom: r.bottom, width: r.width, height: r.height };
+  }
+  const vw = window.innerWidth;
+  return { left: r.top, top: vw - r.right, right: r.bottom, bottom: vw - r.left, width: r.height, height: r.width };
+}
+
+function getCountryLocalRect(id) {
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  for (let i = 0; i < W*H; i++) {
+    if (grid[i] === id) {
+      const x = i % W, y = (i / W) | 0;
+      const px = ox + x * scale;
+      const py = oy + y * scale;
+      if (px < minX) minX = px;
+      if (py < minY) minY = py;
+      if (px + scale > maxX) maxX = px + scale;
+      if (py + scale > maxY) maxY = py + scale;
+    }
+  }
+  if (minX === Infinity) return null;
+  return { left: minX, top: minY, right: maxX, bottom: maxY, width: maxX - minX, height: maxY - minY };
+}
+
+function findNeighborCountry() {
+  if (!adj[playerId]) return null;
+  const nbs = [...adj[playerId]].filter(t => counts[t] > 0 && !allied(playerId, t));
+  if (nbs.length === 0) return null;
+  nbs.sort((a,b) => counts[a] - counts[b]);
+  return nbs[0];
+}
+
+function positionBalloon(rect) {
+  const balloon = $('tut-balloon');
+  const wrapper = $('rotate-wrapper');
+  const ww = wrapper.clientWidth, wh = wrapper.clientHeight;
+  balloon.style.display = 'block';
+  balloon.style.visibility = 'hidden';
+  balloon.style.left = '0px';
+  balloon.style.top = '0px';
+  const bw = balloon.offsetWidth;
+  const bh = balloon.offsetHeight;
+  let left, top, arrow;
+  if (rect.top > bh + 25) {
+    left = rect.left + rect.width/2 - bw/2;
+    top = rect.top - bh - 22;
+    arrow = 'arrow-bottom';
+  } else if (rect.bottom + bh + 25 < wh) {
+    left = rect.left + rect.width/2 - bw/2;
+    top = rect.bottom + 22;
+    arrow = 'arrow-top';
+  } else if (rect.right + bw + 25 < ww) {
+    left = rect.right + 22;
+    top = rect.top + rect.height/2 - bh/2;
+    arrow = 'arrow-left';
+  } else {
+    left = rect.left - bw - 22;
+    top = rect.top + rect.height/2 - bh/2;
+    arrow = 'arrow-right';
+  }
+  left = Math.max(10, Math.min(ww - bw - 10, left));
+  top = Math.max(10, Math.min(wh - bh - 10, top));
+  balloon.style.left = left + 'px';
+  balloon.style.top = top + 'px';
+  balloon.style.visibility = 'visible';
+  balloon.className = arrow;
+}
+
+function showTutStep(idx) {
+  if (idx < 0 || idx >= TUT_STEPS.length) return endTut();
+  tut.i = idx;
+  const step = TUT_STEPS[idx];
+
+  if (step.kind === 'welcome' || step.kind === 'action') {
+    $('tut-overlay').style.display = 'none';
+    $('tut-balloon').style.display = 'none';
+    const fs = $('tut-fullscreen');
+    fs.style.display = 'flex';
+    const title = step.title.replace('{name}', appSettings.name).replace('{country}', names[playerId] || '?');
+    fs.innerHTML = `<div class="tut-fs-card">
+      <div class="tut-fs-icon">${step.icon}</div>
+      <h2>${title}</h2>
+      <div class="tut-fs-body">${step.body}</div>
+      <button onclick="tutActionOrAdvance()">${step.btn}</button>
+      ${idx === 0 ? '<button class="skip" onclick="skipTut()">⏭️ Atla</button>' : ''}
+    </div>`;
+    return;
+  }
+
+  $('tut-fullscreen').style.display = 'none';
+  $('tut-overlay').style.display = 'block';
+
+  let targetRect = null;
+  if (step.kind === 'game-country') {
+    let id;
+    if (step.targetCountry === 'player') id = playerId;
+    else if (step.targetCountry === 'neighbor') id = findNeighborCountry();
+    if (id) {
+      targetRect = getCountryLocalRect(id);
+      const wrapper = $('rotate-wrapper');
+      if (targetRect && (targetRect.left < 0 || targetRect.top < 0 || targetRect.right > wrapper.clientWidth || targetRect.bottom > wrapper.clientHeight)) {
+        centerOnCountry(id);
+        setTimeout(() => showTutStep(idx), 250);
+        return;
+      }
+    }
+  } else if (step.target) {
+    const el = document.querySelector(step.target);
+    if (el) targetRect = getTargetLocalRect(el);
+  }
+
+  tut.targetRect = targetRect;
+  const spotlight = $('tut-spotlight');
+  if (targetRect) {
+    spotlight.style.display = 'block';
+    spotlight.style.left = (targetRect.left - 8) + 'px';
+    spotlight.style.top = (targetRect.top - 8) + 'px';
+    spotlight.style.width = (targetRect.width + 16) + 'px';
+    spotlight.style.height = (targetRect.height + 16) + 'px';
+  } else {
+    spotlight.style.display = 'none';
+  }
+
+  $('tut-step-num').textContent = `Adım ${idx + 1} / ${TUT_STEPS.length}`;
+  $('tut-title').textContent = step.title.replace('{name}', appSettings.name).replace('{country}', names[playerId] || '?');
+  $('tut-text').textContent = step.text || '';
+
+  const nextBtn = $('tut-btn-next');
+  if (step.waitFor) nextBtn.style.display = 'none';
+  else { nextBtn.style.display = 'block'; nextBtn.textContent = step.btn || 'Anladım →'; }
+
+  if (targetRect) positionBalloon(targetRect);
+}
+
+function tutActionOrAdvance() {
+  const step = TUT_STEPS[tut.i];
+  if (step.kind === 'action' && step.action === 'startGame') {
+    startGameFromMenu();
+    tut.i++;
+    setTimeout(() => showTutStep(tut.i), 500);
+    return;
+  }
+  if (step.isEnd) { endTut(); return; }
+  advanceTut();
+}
+
+function advanceTut() {
+  if (!tut.active) return;
+  tut.i++;
+  if (tut.i >= TUT_STEPS.length) return endTut();
+  showTutStep(tut.i);
+}
+
+function skipTut() {
+  if (!tut.active) return;
+  tut.active = false;
+  tut.targetRect = null;
+  $('tut-overlay').style.display = 'none';
+  $('tut-fullscreen').style.display = 'none';
+  $('tut-balloon').style.display = 'none';
+  localStorage.setItem('hs_tutDone', '1');
+  showToast('Rehber atlandı. İyi savaşlar!');
+}
+
+function endTut() {
+  tut.active = false;
+  tut.targetRect = null;
+  $('tut-overlay').style.display = 'none';
+  $('tut-fullscreen').style.display = 'none';
+  $('tut-balloon').style.display = 'none';
+  localStorage.setItem('hs_tutDone', '1');
+  showToast('🎉 Rehber tamamlandı!');
+}
+
+function startTutorial() {
+  tut.active = true;
+  tut.i = 0;
+  tut.targetRect = null;
+  showTutStep(0);
+}
+
+function restartTutorial() {
+  localStorage.removeItem('hs_tutDone');
+  location.reload();
+}
+
+document.addEventListener('pointerdown', function(e) {
+  if (!tut.active) return;
+  if (e.target.closest('#tut-balloon')) return;
+  if (e.target.closest('#tut-fullscreen')) return;
+  const step = TUT_STEPS[tut.i];
+  if (!step) return;
+  let allowed = false;
+  if (step.kind === 'menu' || step.kind === 'setup') {
+    const t = document.querySelector(step.target);
+    if (t && t.contains(e.target)) allowed = true;
+  } else if (step.kind === 'game-country') {
+    if (e.target.id === 'cv') allowed = true;
+  } else if (step.kind === 'game-ui') {
+    const t = document.querySelector(step.target);
+    if (t && t.contains(e.target)) allowed = true;
+    if (e.target.closest('#panel')) allowed = true;
+  }
+  if (!allowed) { e.preventDefault(); e.stopPropagation(); }
+}, true);
+
+document.addEventListener('DOMContentLoaded', () => {
+  $('pesBtn').addEventListener('click', function() {
+    if (over) return;
+    endGame(false, 'Pes ettin! Savaş meydanından çekildin.');
+  });
+
+  document.querySelectorAll('#botCountRow .bc-btn').forEach(btn => {
+    btn.onclick = () => {
+      document.querySelectorAll('#botCountRow .bc-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      selectedBotCount = Number(btn.dataset.n) || 3;
+    };
+  });
+  document.querySelectorAll('#diffRow .bc-btn').forEach(btn => {
+    btn.onclick = () => {
+      document.querySelectorAll('#diffRow .bc-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      selectedDiff = btn.dataset.d || 'medium';
+    };
+  });
+});
+
+window.addEventListener('load', () => {
+  if (typeof am5geodata_worldLow==='undefined') { $('hud1').textContent='Harita yüklenemedi'; return; }
+  rasterize(); resize(); setupGameVars(); scaleMenu(); checkTaskResets(); checkChallengeReset(); checkShopReset(); updateResUI(); applySettings();
+
+  const loaded = loadGameState();
+
+  if (!loaded && !localStorage.getItem('hs_tutDone')) {
+    setTimeout(() => startTutorial(), 600);
+  }
+
+  $('startBtn').onclick = () => {
+    let bc = Number(selectedBotCount);
+    if (!bc || bc < 1) bc = 3;
+    if (bc > 20) bc = 20;
+    selectedBotCount = bc;
+    if (!selectedDiff) selectedDiff = 'medium';
+    if (!prepareBotAndPlayer(selectedBotCount, selectedDiff)) {
+      showToast('Harita yüklenemedi. Sayfayı yenile.');
+      return;
+    }
+    const rerollBonus = getRerollBonus();
+    rerollsLeft = 3 + rerollBonus;
+    if (purchased.luck1) rerollsLeft++;
+    showRerollModal();
+  };
+
+  $('rerollBtn').onclick = () => {
+    if (rerollsLeft>0) {
+      rerollsLeft--; trackStat('rerollsUsed');
+      const lands = []; for (let i=1; i<=M; i++) if (baseCells[i]>0) lands.push(i);
+      do { tempPlayerId = lands[Math.floor(Math.random()*lands.length)]; } while (pendingBotIds.includes(tempPlayerId));
+      showRerollModal();
+    }
+  };
+
+  $('acceptRerollBtn').onclick = () => { startActualGame(); };
+
+  $('againBtn').onclick = () => {
+    localStorage.removeItem('ww_gameState_v1');
+    $('endCard').style.display='none';
+    $('overlay').classList.add('hidden');
+    $('menu-container').classList.remove('hidden');
+    $('game-ui').classList.remove('show');
+    // purchased ve pendingNukes silinmiyor — kalıcı
+    setupGameVars();
+    scaleMenu();
+  };
+
+  loop();
+});
+</script>
+</body>
+  </html>
