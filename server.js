@@ -5,33 +5,89 @@ const { Server } = require('socket.io');
 
 const MAX_PLAYERS = 6;
 
-// Oyuna eklenen "Arkadaşlarla Oyna" modülü (tarayıcıda çalışır)
-const INJECT = `
-<style>
-.mp-overlay{position:fixed;inset:0;background:rgba(0,0,0,.85);display:none;align-items:center;justify-content:center;z-index:4000;padding:15px;font-family:sans-serif}
-.mp-overlay.show{display:flex}
-.mp-box{width:100%;max-width:420px;background:#121a14;border:3px solid #d4af37;border-radius:12px;padding:20px;color:#e8d8b0;box-shadow:0 0 40px rgba(212,175,55,.3)}
-.mp-head{display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #3a4a3c;padding-bottom:10px;margin-bottom:15px}
-.mp-head h2{margin:0;color:#d4af37;font-size:20px;font-family:Georgia,serif}
-.mp-x{background:none;border:none;color:#aaa;font-size:28px;cursor:pointer}
-.mp-btn{display:block;width:100%;padding:12px;margin:8px 0;border:none;border-radius:8px;font-weight:bold;font-size:15px;cursor:pointer;background:linear-gradient(90deg,#d4af37,#f1c40f);color:#000}
-.mp-btn.alt{background:#2d6cdf;color:#fff}
-.mp-btn.gray{background:#333;color:#ccc}
-.mp-btn:disabled{background:#333;color:#777;cursor:not-allowed}
-.mp-input{width:100%;padding:12px;background:#0a0f0b;border:2px solid #3a4a3c;color:#fff;border-radius:8px;font-size:20px;text-align:center;text-transform:uppercase;letter-spacing:4px;outline:none}
-.mp-code{font-size:34px;font-weight:bold;letter-spacing:6px;text-align:center;color:#d4af37;margin:10px 0;font-family:monospace}
-.mp-text{font-size:13px;color:#aaa;text-align:center;line-height:1.4;margin:6px 0}
-.mp-list{list-style:none;padding:0;margin:10px 0}
-.mp-list li{padding:8px 10px;border-bottom:1px solid #2a3a2c;display:flex;justify-content:space-between;font-size:14px}
-.mp-err{color:#ff6b6b;font-size:13px;text-align:center;min-height:18px;margin-top:6px}
-.mp-tag{font-size:11px;color:#9bd;margin-left:6px}
-</style>
+// Oyun sayfasına eklenen küçük yükleyici (tarayıcıda çalışır)
+const LOADER = `
 <script>
 (function () {
+  var SERVER = location.protocol === 'file:' ? 'https://worldwar-server.onrender.com' : location.origin;
+  window.WW_SERVER = SERVER;
+  var ready = null;
+  function say(m) { if (typeof showToast === 'function') showToast(m); }
+  function load(src) {
+    return new Promise(function (res, rej) {
+      var s = document.createElement('script');
+      s.src = src;
+      s.onload = res;
+      s.onerror = function () { rej(new Error('Modul yuklenemedi')); };
+      document.head.appendChild(s);
+    });
+  }
+  function ensure() {
+    if (window.WWMP) return Promise.resolve();
+    if (!ready) {
+      say('Sunucu uyandiriliyor, birkac saniye bekle...');
+      ready = fetch(SERVER + '/health', { cache: 'no-store' })
+        .then(function () { return load(SERVER + '/mp.js'); })
+        .catch(function () { ready = null; throw new Error('Sunucuya ulasilamadi. Internetini kontrol et.'); });
+    }
+    return ready;
+  }
+  function openMP() {
+    ensure().then(function () { window.WWMP.open(); }, function (e) { say(e.message); });
+  }
+  var yeni = document.querySelector('.mm-btn[data-tut="yeni"]');
+  if (yeni && !document.querySelector('[data-tut="arkadas"]')) {
+    var b = document.createElement('button');
+    b.className = 'mm-btn';
+    b.setAttribute('data-tut', 'arkadas');
+    b.textContent = '🤝 Arkadaşlarla Oyna';
+    b.onclick = openMP;
+    yeni.insertAdjacentElement('afterend', b);
+  }
+  if (typeof TUT_STEPS !== 'undefined') {
+    var i = TUT_STEPS.findIndex(function (s) { return s.target === '.mm-btn[data-tut="yeni"]'; });
+    if (i >= 0 && !TUT_STEPS.some(function (s) { return s.target === '.mm-btn[data-tut="arkadas"]'; })) {
+      TUT_STEPS.splice(i + 1, 0, {
+        kind: 'menu',
+        target: '.mm-btn[data-tut="arkadas"]',
+        title: '🤝 Arkadaşlarla Oyna',
+        text: 'Arkadaşlarınla aynı haritada oynamak için oda kur ya da koda katıl.'
+      });
+    }
+  }
+})();
+</script>
+`;
+
+// Çok oyunculu ekran (sadece butona basınca yüklenir)
+const MP_JS = `
+(function () {
   'use strict';
-  var MAX = 6;
+  var SERVER = window.WW_SERVER;
+  var MAX = ${MAX_PLAYERS};
+
+  var st = document.createElement('style');
+  st.textContent = '.mp-overlay{position:fixed;inset:0;background:rgba(0,0,0,.85);display:none;align-items:center;justify-content:center;z-index:4000;padding:15px;font-family:sans-serif}' +
+    '.mp-overlay.show{display:flex}' +
+    '.mp-box{width:100%;max-width:420px;background:#121a14;border:3px solid #d4af37;border-radius:12px;padding:20px;color:#e8d8b0;box-shadow:0 0 40px rgba(212,175,55,.3)}' +
+    '.mp-head{display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #3a4a3c;padding-bottom:10px;margin-bottom:15px}' +
+    '.mp-head h2{margin:0;color:#d4af37;font-size:20px;font-family:Georgia,serif}' +
+    '.mp-x{background:none;border:none;color:#aaa;font-size:28px;cursor:pointer}' +
+    '.mp-btn{display:block;width:100%;padding:12px;margin:8px 0;border:none;border-radius:8px;font-weight:bold;font-size:15px;cursor:pointer;background:linear-gradient(90deg,#d4af37,#f1c40f);color:#000}' +
+    '.mp-btn.alt{background:#2d6cdf;color:#fff}' +
+    '.mp-btn.gray{background:#333;color:#ccc}' +
+    '.mp-btn:disabled{background:#333;color:#777;cursor:not-allowed}' +
+    '.mp-input{width:100%;padding:12px;background:#0a0f0b;border:2px solid #3a4a3c;color:#fff;border-radius:8px;font-size:20px;text-align:center;text-transform:uppercase;letter-spacing:4px;outline:none}' +
+    '.mp-code{font-size:34px;font-weight:bold;letter-spacing:6px;text-align:center;color:#d4af37;margin:10px 0;font-family:monospace}' +
+    '.mp-text{font-size:13px;color:#aaa;text-align:center;line-height:1.4;margin:6px 0}' +
+    '.mp-list{list-style:none;padding:0;margin:10px 0}' +
+    '.mp-list li{padding:8px 10px;border-bottom:1px solid #2a3a2c;display:flex;justify-content:space-between;font-size:14px}' +
+    '.mp-err{color:#ff6b6b;font-size:13px;text-align:center;min-height:18px;margin-top:6px}' +
+    '.mp-tag{font-size:11px;color:#9bd;margin-left:6px}';
+  document.head.appendChild(st);
+
   var socket = null, socketReady = null, currentCode = null;
-  var players = [], hostId = null, overlay = null, mpBody = null;
+  var players = [], hostId = null, overlay = null, body = null;
 
   function myName() {
     try { return appSettings.name || 'Oyuncu'; } catch (e) { return 'Oyuncu'; }
@@ -43,7 +99,7 @@ const INJECT = `
     if (window.io) return Promise.resolve(window.io);
     return new Promise(function (res, rej) {
       var s = document.createElement('script');
-      s.src = '/socket.io/socket.io.js';
+      s.src = SERVER + '/socket.io/socket.io.js';
       s.onload = function () { res(window.io); };
       s.onerror = function () { rej(new Error('Sunucu betigi yuklenemedi')); };
       document.head.appendChild(s);
@@ -54,28 +110,23 @@ const INJECT = `
     if (socketReady) return socketReady;
     socketReady = loadIO().then(function (io) {
       return new Promise(function (res, rej) {
-        socket = io({ transports: ['websocket', 'polling'] });
+        socket = io(SERVER, { transports: ['websocket', 'polling'] });
         var fail = function () {
           try { socket.disconnect(); } catch (e) {}
           socket = null; socketReady = null;
           rej(new Error('Sunucuya baglanilamadi'));
         };
         socket.once('connect_error', fail);
-        socket.once('connect', function () {
-          socket.off('connect_error', fail);
-          res(socket);
-        });
+        socket.once('connect', function () { socket.off('connect_error', fail); res(socket); });
         socket.on('roomUpdate', function (d) {
           if (d.code !== currentCode) return;
-          players = d.players; hostId = d.host;
-          renderRoom();
+          players = d.players; hostId = d.host; renderRoom();
         });
         socket.on('disconnect', function () {
+          socketReady = null;
           if (!currentCode) return;
           currentCode = null; players = []; hostId = null;
-          if (overlay && overlay.classList.contains('show')) {
-            showMenu('Baglanti koptu. Odaya yeniden katilman gerekiyor.');
-          }
+          if (overlay && overlay.classList.contains('show')) showMenu('Baglanti koptu, odaya yeniden katil.');
         });
       });
     });
@@ -86,44 +137,38 @@ const INJECT = `
     overlay = document.createElement('div');
     overlay.id = 'mp-modal';
     overlay.className = 'mp-overlay';
-    overlay.innerHTML =
-      '<div class="mp-box">' +
-        '<div class="mp-head"><h2>🤝 Arkadaşlarla Oyna</h2>' +
-        '<button class="mp-x" id="mp-close">×</button></div>' +
-        '<div id="mp-body"></div>' +
-      '</div>';
+    overlay.innerHTML = '<div class="mp-box"><div class="mp-head"><h2>🤝 Arkadaşlarla Oyna</h2>' +
+      '<button class="mp-x" id="mp-close">×</button></div><div id="mp-body"></div></div>';
     document.body.appendChild(overlay);
-    mpBody = overlay.querySelector('#mp-body');
-    overlay.querySelector('#mp-close').onclick = closeMP;
+    body = overlay.querySelector('#mp-body');
+    overlay.querySelector('#mp-close').onclick = function () { overlay.classList.remove('show'); };
   }
   function setErr(msg) {
-    var e = mpBody.querySelector('#mp-err');
+    var e = body.querySelector('#mp-err');
     if (e) e.textContent = msg || '';
   }
   function setBusy(msg) {
-    mpBody.innerHTML = '<p class="mp-text">' + esc(msg) + '</p>';
+    body.innerHTML = '<p class="mp-text">' + esc(msg) + '</p>';
   }
   function showMenu(msg) {
     currentCode = null; players = []; hostId = null;
-    mpBody.innerHTML =
+    body.innerHTML =
       '<p class="mp-text">Arkadaşlarınla aynı haritada savaşmak için oda kur ya da koda girerek katıl.</p>' +
       '<button class="mp-btn" id="mp-host">🏰 Oda Kur</button>' +
       '<button class="mp-btn alt" id="mp-join">🔑 Odaya Katıl</button>' +
       '<div class="mp-err" id="mp-err">' + esc(msg || '') + '</div>';
-    mpBody.querySelector('#mp-host').onclick = hostRoom;
-    mpBody.querySelector('#mp-join').onclick = showJoin;
+    body.querySelector('#mp-host').onclick = hostRoom;
+    body.querySelector('#mp-join').onclick = showJoin;
   }
   function showJoin() {
-    mpBody.innerHTML =
+    body.innerHTML =
       '<p class="mp-text">Arkadaşının verdiği 6 haneli kodu gir.</p>' +
       '<input class="mp-input" id="mp-code" maxlength="6" placeholder="------" autocomplete="off">' +
       '<button class="mp-btn" id="mp-go">Katıl</button>' +
       '<button class="mp-btn gray" id="mp-back">Geri</button>' +
       '<div class="mp-err" id="mp-err"></div>';
-    mpBody.querySelector('#mp-go').onclick = function () {
-      joinRoom(mpBody.querySelector('#mp-code').value);
-    };
-    mpBody.querySelector('#mp-back').onclick = function () { showMenu(); };
+    body.querySelector('#mp-go').onclick = function () { joinRoom(body.querySelector('#mp-code').value); };
+    body.querySelector('#mp-back').onclick = function () { showMenu(); };
   }
   function renderRoom() {
     var me = socket ? socket.id : null;
@@ -132,7 +177,7 @@ const INJECT = `
       var crown = p.id === hostId ? '👑' : '';
       return '<li><span>' + esc(p.name) + tag + '</span><span>' + crown + '</span></li>';
     }).join('');
-    mpBody.innerHTML =
+    body.innerHTML =
       '<p class="mp-text">Bu kodu arkadaşlarınla paylaş:</p>' +
       '<div class="mp-code">' + esc(currentCode) + '</div>' +
       '<p class="mp-text">Oyuncular (' + players.length + '/' + MAX + ')</p>' +
@@ -140,7 +185,10 @@ const INJECT = `
       '<button class="mp-btn" disabled>⚔️ Oyunu Başlat (yakında)</button>' +
       '<button class="mp-btn gray" id="mp-leave">Odadan Çık</button>' +
       '<div class="mp-err" id="mp-err"></div>';
-    mpBody.querySelector('#mp-leave').onclick = leaveRoom;
+    body.querySelector('#mp-leave').onclick = function () {
+      if (socket) socket.emit('leaveRoom');
+      showMenu();
+    };
   }
   function hostRoom() {
     if (currentCode) return renderRoom();
@@ -150,7 +198,7 @@ const INJECT = `
         if (!r || !r.ok) return showMenu((r && r.msg) || 'Oda kurulamadi');
         currentCode = r.code;
       });
-    }).catch(function (e) { showMenu(e.message); });
+    }, function (e) { showMenu(e.message); });
   }
   function joinRoom(raw) {
     var code = String(raw || '').trim().toUpperCase();
@@ -161,69 +209,50 @@ const INJECT = `
         if (!r || !r.ok) return setErr((r && r.msg) || 'Katilinamadi');
         currentCode = r.code;
       });
-    }).catch(function (e) { setErr(e.message); });
-  }
-  function leaveRoom() {
-    if (socket) socket.emit('leaveRoom');
-    showMenu();
+    }, function (e) { setErr(e.message); });
   }
   function openMP() {
     if (!overlay) build();
     overlay.classList.add('show');
     if (currentCode) renderRoom(); else showMenu();
   }
-  function closeMP() {
-    if (overlay) overlay.classList.remove('show');
-  }
-  function init() {
-    var yeni = document.querySelector('.mm-btn[data-tut="yeni"]');
-    if (yeni && !document.querySelector('[data-tut="arkadas"]')) {
-      var b = document.createElement('button');
-      b.className = 'mm-btn';
-      b.setAttribute('data-tut', 'arkadas');
-      b.textContent = '🤝 Arkadaşlarla Oyna';
-      b.onclick = openMP;
-      yeni.insertAdjacentElement('afterend', b);
-    }
-    if (typeof TUT_STEPS !== 'undefined') {
-      var exists = TUT_STEPS.some(function (s) {
-        return s.target === '.mm-btn[data-tut="arkadas"]';
-      });
-      var i = TUT_STEPS.findIndex(function (s) {
-        return s.target === '.mm-btn[data-tut="yeni"]';
-      });
-      if (!exists && i >= 0) {
-        TUT_STEPS.splice(i + 1, 0, {
-          kind: 'menu',
-          target: '.mm-btn[data-tut="arkadas"]',
-          title: '🤝 Arkadaşlarla Oyna',
-          text: 'Arkadaşlarınla aynı haritada savaşmak için oda kur ya da koda girerek katıl.'
-        });
-      }
-    }
-  }
-  init();
+  window.WWMP = { open: openMP };
 })();
-</script>
 `;
 
 const server = http.createServer((req, res) => {
-  if (req.url === '/' || req.url === '/oyun.html') {
-    fs.readFile(path.join(__dirname, 'public', 'oyun.html'), 'utf8', (err, html) => {
+  const url = req.url.split('?')[0];
+
+  if (url === '/health') {
+    res.writeHead(200, { 'Content-Type': 'text/plain', 'Access-Control-Allow-Origin': '*' });
+    return res.end('ok');
+  }
+
+  if (url === '/mp.js') {
+    res.writeHead(200, {
+      'Content-Type': 'application/javascript; charset=utf-8',
+      'Cache-Control': 'no-cache',
+      'Access-Control-Allow-Origin': '*'
+    });
+    return res.end(MP_JS);
+  }
+
+  if (url === '/' || url === '/oyun.html') {
+    return fs.readFile(path.join(__dirname, 'public', 'oyun.html'), 'utf8', (err, html) => {
       if (err) {
         res.writeHead(500);
         return res.end('Oyun dosyasi bulunamadi');
       }
       const page = html.includes('</body>')
-        ? html.replace('</body>', () => INJECT + '</body>')
-        : html + INJECT;
+        ? html.replace('</body>', () => LOADER + '</body>')
+        : html + LOADER;
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' });
       res.end(page);
     });
-  } else {
-    res.writeHead(404);
-    res.end();
   }
+
+  res.writeHead(404);
+  res.end();
 });
 
 const io = new Server(server, { cors: { origin: '*' } });
@@ -270,9 +299,8 @@ io.on('connection', (socket) => {
   socket.on('createRoom', (data, cb) => {
     const ack = typeof cb === 'function' ? cb : () => {};
     removeFromRoom(socket);
-    const name = cleanName(data && data.name);
     const code = makeCode();
-    rooms[code] = { host: socket.id, players: [{ id: socket.id, name }] };
+    rooms[code] = { host: socket.id, players: [{ id: socket.id, name: cleanName(data && data.name) }] };
     socket.join(code);
     ack({ ok: true, code });
     broadcast(code);
@@ -286,8 +314,7 @@ io.on('connection', (socket) => {
     if (r.players.some(p => p.id === socket.id)) return ack({ ok: true, code });
     if (r.players.length >= MAX_PLAYERS) return ack({ ok: false, msg: 'Oda dolu' });
     removeFromRoom(socket);
-    const name = cleanName(data && data.name);
-    r.players.push({ id: socket.id, name });
+    r.players.push({ id: socket.id, name: cleanName(data && data.name) });
     socket.join(code);
     ack({ ok: true, code });
     broadcast(code);
