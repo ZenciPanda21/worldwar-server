@@ -97,7 +97,9 @@ function fetchText(url) {
 
 async function loadMap() {
   const text = await fetchText('https://cdn.amcharts.com/lib/5/geodata/worldLow.js');
-  const ctx = {};
+  const ctx = { window: {}, self: {}, navigator: {}, console };
+  ctx.window = ctx;
+  ctx.self = ctx;
   vm.createContext(ctx);
   vm.runInContext(text, ctx);
   const data = ctx.am5geodata_worldLow;
