@@ -9,21 +9,15 @@
 <style>
 *{box-sizing:border-box;margin:0;padding:0;user-select:none;font-family:Georgia, serif}
 html,body{width:100%;height:100%;overflow:hidden;background:#050a06;color:#222}
-
 :root{--menu-bg1:#1a261c;--menu-bg2:#050806;--gold:#d4af37;--gold-hover:#f1c40f;--map-sea:#8fd3f2;--map-shallow:#bfe9fb;}
 body.theme-notebook{--menu-bg1:#2a1e10;--menu-bg2:#050806;--gold:#d4af37;--gold-hover:#f1c40f;--map-sea:#a8dbf5;--map-shallow:#d1ecfa;}
 body.theme-dark{--menu-bg1:#1a1a1a;--menu-bg2:#000000;--gold:#3498db;--gold-hover:#2980b9;--map-sea:#2c3e50;--map-shallow:#34495e;}
 body.theme-retro{--menu-bg1:#000000;--menu-bg2:#000000;--gold:#00ff00;--gold-hover:#00cc00;--map-sea:#0000ff;--map-shallow:#0000aa;}
-
 #rotate-wrapper {position:fixed;background:#050a06;overflow:hidden;width:100vw;height:100vh;top:0;left:0;}
-@media (orientation: portrait) {
-    #rotate-wrapper {width:100vh;height:100vw;top:50%;left:50%;transform:translate(-50%,-50%) rotate(90deg);}
-}
-
+@media (orientation: portrait) { #rotate-wrapper {width:100vh;height:100vw;top:50%;left:50%;transform:translate(-50%,-50%) rotate(90deg);} }
 #menu-container{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;z-index:2000;background:radial-gradient(circle at center,var(--menu-bg1) 0%,var(--menu-bg2) 100%);overflow:hidden;}
 #menu-container.hidden{display:none;}
 #main-menu{width:1000px;height:550px;display:flex;flex-direction:column;padding:20px;position:relative;transform-origin:center center;}
-
 .mm-top{display:flex;justify-content:space-between;align-items:flex-start;height:90px;}
 .mm-logo-area{width:250px;text-align:center;color:#e8d8b0;text-shadow:0 0 15px rgba(212,175,55,0.4);}
 .mm-logo-area h1{font-size:38px;letter-spacing:2px;line-height:0.9;}
@@ -39,7 +33,6 @@ body.theme-retro{--menu-bg1:#000000;--menu-bg2:#000000;--gold:#00ff00;--gold-hov
 .mm-xp-fill{width:40%;height:100%;background:linear-gradient(90deg,var(--gold),var(--gold-hover));}
 .mm-settings-icon{font-size:22px;margin-left:auto;color:#aaa;transition:0.2s;}
 .mm-profile:hover .mm-settings-icon{color:var(--gold);transform:rotate(90deg);}
-
 .mm-main{display:flex;flex:1;gap:20px;margin-top:15px;}
 .mm-left{width:240px;display:flex;flex-direction:column;gap:10px;justify-content:flex-end;margin-bottom:10px;}
 .mm-btn{display:flex;align-items:center;gap:15px;padding:12px 18px;background:linear-gradient(90deg,#1c2a1e,#0d150e);border:2px solid #556b58;border-radius:8px;color:#e8d8b0;font-size:16px;font-weight:bold;cursor:pointer;transition:all 0.2s;text-shadow:1px 1px 2px #000;position:relative;}
@@ -47,7 +40,6 @@ body.theme-retro{--menu-bg1:#000000;--menu-bg2:#000000;--gold:#00ff00;--gold-hov
 .mm-btn:hover{border-color:var(--gold);background:linear-gradient(90deg,#2a3a2c,#1a241b);transform:translateX(5px);}
 .mm-btn:hover::before{opacity:1;}
 .mm-btn.red{background:linear-gradient(90deg,#2e1515,#150a0a);border-color:#6b4242;}
-
 .mm-right{width:200px;display:flex;flex-direction:column;gap:15px;margin-bottom:10px;justify-content:flex-end;}
 .mm-welcome{background:#e6d5b8;border-radius:8px;padding:20px 15px;color:#2a3a2c;text-align:center;border:4px solid #cba265;box-shadow:inset 0 0 20px rgba(0,0,0,0.1),0 5px 15px rgba(0,0,0,0.5);position:relative;}
 .mm-welcome h3{font-size:20px;margin-bottom:10px;border-bottom:1px solid #cba265;padding-bottom:8px;}
@@ -55,10 +47,8 @@ body.theme-retro{--menu-bg1:#000000;--menu-bg2:#000000;--gold:#00ff00;--gold-hov
 .mm-bottom-icons{display:flex;justify-content:space-between;gap:8px;}
 .mm-icon-btn{flex:1;height:50px;background:#121a14;border:2px solid #556b58;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:22px;cursor:pointer;transition:0.2s;}
 .mm-icon-btn:hover{border-color:var(--gold);transform:translateY(-3px);}
-
 .mm-center{flex:1;border:4px solid var(--gold);border-radius:12px;position:relative;overflow:hidden;box-shadow:inset 0 0 50px #000,0 0 20px rgba(212,175,55,0.2);background-image:url('https://images.unsplash.com/photo-1524661135-423995f22d0b?q=80&w=1000&auto=format&fit=crop');background-size:cover;background-position:center;}
 .mm-center::before{content:"";position:absolute;inset:0;background:rgba(15,30,18,0.6);mix-blend-mode:multiply;}
-
 .modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,0.85);display:none;align-items:center;justify-content:center;z-index:3000;backdrop-filter:blur(5px);padding:15px;}
 .modal-overlay.show{display:flex;}
 .modal-content{width:100%;max-width:950px;max-height:90vh;background:#121a14;border:3px solid var(--gold);border-radius:12px;padding:20px;box-shadow:0 0 50px rgba(212,175,55,0.3);display:flex;flex-direction:column;}
@@ -66,7 +56,6 @@ body.theme-retro{--menu-bg1:#000000;--menu-bg2:#000000;--gold:#00ff00;--gold-hov
 .modal-header h2{color:var(--gold);font-size:24px;margin:0;}
 .modal-close{font-size:28px;cursor:pointer;color:#aaa;background:none;border:none;font-weight:bold;}
 .modal-close:hover{color:var(--gold);}
-
 #profile-modal .modal-content{max-width:350px;text-align:center;}
 .profile-input-group{margin:20px 0;}
 .profile-input-group label{display:block;color:#ccc;font-family:sans-serif;font-size:14px;margin-bottom:10px;}
@@ -75,7 +64,6 @@ body.theme-retro{--menu-bg1:#000000;--menu-bg2:#000000;--gold:#00ff00;--gold-hov
 .profile-actions button{flex:1;padding:12px;border-radius:8px;font-weight:bold;font-size:15px;cursor:pointer;border:none;font-family:sans-serif;}
 .btn-save{background:#2fa35b;color:#fff;}
 .btn-cancel{background:#333;color:#fff;}
-
 .challenge-grid{display:flex;flex-direction:column;gap:15px;overflow-y:auto;padding-right:5px;}
 .challenge-card{background:linear-gradient(180deg,#2e1a1a,#1a0d0d);border:2px solid #5a3c3c;border-radius:8px;padding:15px;display:flex;align-items:center;gap:15px;}
 .challenge-card.completed{border-color:#2fa35b;background:linear-gradient(180deg,#1a2e20,#0d1a12);}
@@ -88,7 +76,6 @@ body.theme-retro{--menu-bg1:#000000;--menu-bg2:#000000;--gold:#00ff00;--gold-hov
 .challenge-btn{background:var(--gold);color:#000;border:none;border-radius:6px;padding:8px 15px;font-weight:bold;font-size:13px;cursor:pointer;font-family:sans-serif;}
 .challenge-btn:disabled{background:#333;color:#666;cursor:not-allowed;}
 .challenge-btn.claimed{background:transparent;color:#2fa35b;border:1px solid #2fa35b;}
-
 .settings-grid{display:grid;grid-template-columns:1fr 1fr;gap:20px;overflow-y:auto;}
 .settings-col{display:flex;flex-direction:column;gap:12px;}
 .settings-section{background:#1a241b;border:1px solid #3a4a3c;border-radius:8px;padding:15px;}
@@ -102,7 +89,6 @@ body.theme-retro{--menu-bg1:#000000;--menu-bg2:#000000;--gold:#00ff00;--gold-hov
 .toggle.active::after{left:22px;}
 .btn-danger{width:100%;background:#c0392b;color:#fff;border:none;padding:10px;border-radius:6px;font-weight:bold;cursor:pointer;margin-top:10px;font-family:sans-serif;}
 .btn-danger.arm{background:#e67e22;}
-
 .ach-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px;overflow-y:auto;padding-right:5px;}
 .ach-card{background:linear-gradient(180deg,#1c2a1e,#0d150e);border:1px solid #333;border-radius:8px;padding:12px;display:flex;gap:12px;align-items:center;opacity:0.6;transition:all 0.3s;}
 .ach-card.unlocked{border-color:var(--gold);opacity:1;box-shadow:0 0 10px rgba(212,175,55,0.2);}
@@ -117,7 +103,6 @@ body.theme-retro{--menu-bg1:#000000;--menu-bg2:#000000;--gold:#00ff00;--gold-hov
 .ach-claim{background:var(--gold);color:#000;border:none;border-radius:4px;padding:4px 8px;font-size:11px;font-weight:bold;cursor:pointer;margin-top:5px;width:100%;}
 .ach-claim:disabled{background:#333;color:#666;cursor:not-allowed;}
 .ach-claim.claimed{background:transparent;color:#2fa35b;}
-
 .shop-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px;overflow-y:auto;padding-right:5px;}
 .shop-item{background:linear-gradient(180deg,#1c2a1e,#0d150e);border:1px solid #556b58;border-radius:8px;padding:12px;display:flex;flex-direction:column;justify-content:space-between;}
 .shop-item h4{color:#e8d8b0;font-size:13px;margin-bottom:5px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:3px;}
@@ -126,7 +111,6 @@ body.theme-retro{--menu-bg1:#000000;--menu-bg2:#000000;--gold:#00ff00;--gold-hov
 .shop-item p{font-size:11px;color:#aab;margin-bottom:8px;font-family:sans-serif;line-height:1.3;}
 .buy-btn{background:#2d6cdf;color:#fff;border:none;border-radius:6px;padding:8px;font-weight:bold;font-size:11px;cursor:pointer;font-family:sans-serif;}
 .buy-btn:disabled{background:#333a4a;color:#666;cursor:not-allowed;}
-
 .events-container{display:flex;gap:15px;overflow-y:auto;flex:1;}
 .event-column{flex:1;display:flex;flex-direction:column;gap:10px;min-width:220px;}
 .event-column h3{color:#e8d8b0;text-align:center;border-bottom:1px solid #3a4a3c;padding-bottom:6px;margin-bottom:5px;font-size:16px;}
@@ -138,7 +122,6 @@ body.theme-retro{--menu-bg1:#000000;--menu-bg2:#000000;--gold:#00ff00;--gold-hov
 .progress-fill{height:100%;background:#2fa35b;width:0%;}
 .claim-btn{width:100%;background:var(--gold);color:#000;border:none;border-radius:6px;padding:6px;font-weight:bold;font-size:12px;cursor:pointer;}
 .claim-btn:disabled{background:#333;color:#666;cursor:not-allowed;}
-
 #bot-toast{position:fixed;top:60px;left:50%;transform:translateX(-50%) translateY(-10px) scale(0.9);background:linear-gradient(135deg,#1a1a2e,#2d1b69);border:2px solid var(--gold);border-radius:10px;padding:8px 20px;color:white;font-family:sans-serif;max-width:400px;min-width:280px;text-align:center;z-index:500;opacity:0;pointer-events:none;transition:opacity 0.3s,transform 0.3s;box-shadow:0 4px 15px rgba(0,0,0,0.8);}
 #bot-toast.show{opacity:1;transform:translateX(-50%) translateY(0) scale(1);}
 #bot-toast.win{border-color:#2fa35b;box-shadow:0 0 15px rgba(47,163,91,0.6);}
@@ -146,7 +129,6 @@ body.theme-retro{--menu-bg1:#000000;--menu-bg2:#000000;--gold:#00ff00;--gold-hov
 #bot-toast.info{border-color:#3498db;}
 #bot-toast .toast-title{font-size:15px;font-weight:bold;color:var(--gold);margin-bottom:2px;}
 #bot-toast .toast-body{font-size:13px;color:#eee;}
-
 #game-ui{position:absolute;inset:0;display:none;width:100%;height:100%}
 #game-ui.show{display:block}
 #cv{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
@@ -157,7 +139,6 @@ body.theme-retro{--menu-bg1:#000000;--menu-bg2:#000000;--gold:#00ff00;--gold-hov
 #log{position:fixed;top:50px;left:6px;right:6px;font-size:11px;pointer-events:none;z-index:10;font-family:sans-serif}
 #log div{background:rgba(0,0,0,.65);color:#fff;border-radius:6px;padding:3px 8px;margin-bottom:2px;width:fit-content;max-width:100%;animation:slideIn 0.3s}
 @keyframes slideIn{from{opacity:0;transform:translateX(-20px)}to{opacity:1;transform:translateX(0)}}
-
 #panel{position:absolute;left:0;right:0;bottom:0;background:rgba(255,255,255,.97);border-radius:14px 14px 0 0;padding:8px 12px 10px;box-shadow:0 -3px 12px rgba(0,0,0,.3);transform:translateY(110%);transition:transform .2s;z-index:10;font-family:sans-serif;color:#222;}
 #panel.show{transform:none;}
 #panel h3{margin:0 0 2px;font-size:13px;}
@@ -170,19 +151,15 @@ button.game-btn:disabled{background:#bbb;cursor:not-allowed;}
 button.game-btn.red{background:#d64545;}
 button.game-btn.green{background:#2fa35b;}
 button.game-btn.gray{background:#6c757d;}
-
 #overlay{position:absolute;inset:0;background:rgba(0,0,0,.85);display:flex;align-items:center;justify-content:center;padding:16px;z-index:100;backdrop-filter:blur(6px);font-family:sans-serif}
 #overlay.hidden{display:none}
-
 .card{background:linear-gradient(180deg, #1c2a1e, #0d150e);border:3px solid var(--gold);border-radius:16px;padding:25px;width:100%;max-width:380px;text-align:center;box-shadow:0 10px 40px rgba(0,0,0,.7), inset 0 0 20px rgba(212,175,55,0.1);color:#fff}
-
 #endCard { border-width: 4px; }
 #endCard.lose { border-color: #d64545; box-shadow: 0 0 40px rgba(214,69,69,0.5); background: linear-gradient(180deg, #2e1515, #1a0d0d); }
 #endCard.win { border-color: var(--gold); box-shadow: 0 0 40px rgba(212,175,55,0.5); background: linear-gradient(180deg, #1c2a1e, #0d150e); }
 #endCard h2 { font-size: 32px; margin-bottom: 5px; }
 #endCard.lose h2 { color: #ff5555; text-shadow: 0 0 15px rgba(255,85,85,0.5); }
 #endCard.win h2 { color: var(--gold); text-shadow: 0 0 15px rgba(212,175,55,0.5); }
-
 .end-icon { font-size: 70px; margin-bottom: 10px; }
 #endCard.lose .end-icon { filter: drop-shadow(0 0 15px rgba(255,85,85,0.6)); }
 #endCard.win .end-icon { filter: drop-shadow(0 0 15px rgba(212,175,55,0.6)); }
@@ -191,19 +168,16 @@ button.game-btn.gray{background:#6c757d;}
 .stat-box { text-align: center; }
 .stat-box span { display: block; font-size: 11px; color: #888; margin-bottom: 3px; text-transform: uppercase; letter-spacing: 1px;}
 .stat-box strong { font-size: 20px; color: #fff; }
-
 .card h2{margin:0 0 10px; color:var(--gold);}
 .card p{font-size:14px;color:#aaa;margin:6px 0}
 .big-country{font-size:28px;font-weight:bold;color:var(--gold);margin:10px 0; text-shadow:0 0 10px rgba(212,175,55,0.3)}
 .start-btn { width:100%; background:linear-gradient(90deg, #d4af37, #f1c40f); color:#000; padding:14px; border-radius:8px; border:none; font-weight:bold; font-size:16px; cursor:pointer; text-transform:uppercase; letter-spacing:1px; transition:0.2s;}
 .start-btn:hover { filter:brightness(1.1); transform:translateY(-2px); }
-
 .bot-count-row{display:flex;gap:5px;margin:6px 0 12px;flex-wrap:wrap;justify-content:center;}
 .bc-btn{flex:1;min-width:38px;padding:9px 4px;background:#0a0f0b;border:2px solid #3a4a3c;color:#e8d8b0;border-radius:6px;font-size:13px;font-weight:bold;cursor:pointer;font-family:sans-serif;transition:0.15s;touch-action:manipulation;}
 .bc-btn.active{background:var(--gold);color:#000;border-color:var(--gold);}
 .bc-btn:active{transform:scale(0.9);}
 .diff-btn{min-width:60px;font-size:12px;}
-
 #tut-overlay{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;display:none;z-index:9000;}
 #tut-spotlight{position:absolute;display:none;border:3px solid var(--gold);border-radius:10px;pointer-events:none;box-shadow:0 0 0 9999px rgba(0,0,0,0.75), 0 0 25px rgba(212,175,55,0.9);animation:tutPulse 1.4s infinite;transition:all 0.25s ease-out;}
 @keyframes tutPulse{0%,100%{box-shadow:0 0 0 9999px rgba(0,0,0,0.75), 0 0 20px rgba(212,175,55,0.8);}50%{box-shadow:0 0 0 9999px rgba(0,0,0,0.75), 0 0 40px rgba(212,175,55,1);}}
@@ -279,14 +253,8 @@ button.game-btn.gray{background:#6c757d;}
     <div id="profile-modal" class="modal-overlay">
       <div class="modal-content">
         <div class="modal-header" style="justify-content:center;border-bottom:none;margin-bottom:0;"><h2>👤 Profil</h2></div>
-        <div class="profile-input-group">
-          <label>Kullanıcı Adı</label>
-          <input type="text" id="profile-name-input" maxlength="12">
-        </div>
-        <div class="profile-actions">
-          <button class="btn-cancel" onclick="closeProfileModal()">İptal</button>
-          <button class="btn-save" onclick="saveProfileName()">Kaydet</button>
-        </div>
+        <div class="profile-input-group"><label>Kullanıcı Adı</label><input type="text" id="profile-name-input" maxlength="12"></div>
+        <div class="profile-actions"><button class="btn-cancel" onclick="closeProfileModal()">İptal</button><button class="btn-save" onclick="saveProfileName()">Kaydet</button></div>
       </div>
     </div>
 
@@ -319,9 +287,7 @@ button.game-btn.gray{background:#6c757d;}
               </div>
               <div class="setting-row"><span>Sınır Kalınlığı</span>
                 <select id="set-border" onchange="saveSetting('border',this.value);needDraw=true;">
-                  <option value="normal">Normal</option>
-                  <option value="thin">İnce</option>
-                  <option value="thick">Kalın</option>
+                  <option value="normal">Normal</option><option value="thin">İnce</option><option value="thick">Kalın</option>
                 </select>
               </div>
             </div>
@@ -514,11 +480,9 @@ let res = JSON.parse(localStorage.getItem('hs_res_v4')) || { gold: 15000, wood: 
 function saveRes() { try { localStorage.setItem('hs_res_v4', JSON.stringify(res)); } catch(e){} }
 function updateResUI() { $('ui-gold').textContent=res.gold; $('ui-wood').textContent=res.wood; $('ui-gems').textContent=res.gems; }
 
-// KALICI purchased (kalıcı güçlendiriciler burada)
 let purchased = JSON.parse(localStorage.getItem('hs_purchased_v4')) || {};
 function savePurchased() { try { localStorage.setItem('hs_purchased_v4', JSON.stringify(purchased)); } catch(e){} }
 
-// TÜKETİLEBİLİR Nuke sayaçları (birikir, oyun başında tetiklenir)
 let pendingNukes = JSON.parse(localStorage.getItem('hs_pendingNukes_v4')) || { nuke1: 0, nuke2: 0, nuke3: 0 };
 function savePendingNukes() { try { localStorage.setItem('hs_pendingNukes_v4', JSON.stringify(pendingNukes)); } catch(e){} }
 
@@ -673,11 +637,8 @@ function saveAchData() { try { localStorage.setItem('hs_achData_v4', JSON.string
 function checkAchievements() {
   ACHIEVEMENTS.forEach(a => {
     let ok = false;
-    if (a.stat==='fastestWinTurn') {
-        if (globalStats.fastestWinTurn <= a.target) ok = true;
-    } else {
-        if ((globalStats[a.stat]||0) >= a.target) ok = true;
-    }
+    if (a.stat==='fastestWinTurn') { if (globalStats.fastestWinTurn <= a.target) ok = true; }
+    else { if ((globalStats[a.stat]||0) >= a.target) ok = true; }
     if (!achData.unlocked[a.id] && ok) { achData.unlocked[a.id]=true; showToast(`🏆 Başarım: ${a.title}`); }
   });
   saveAchData();
@@ -824,9 +785,9 @@ function checkChallengeSuccess() {
   });
 }
 
-// ==== MAĞAZA: KALICI + TÜKETİLEBİLİR AYRIMI ====
+// Mağaza — bonus2 oranı 1000 altın → 50 elmas (1 elmas = 20 altın)
 const SHOP_POOL = [
-  // KALICI (consumable:false)
+  // KALICI
   { id:'navy1', title:'⚓ Donanma Lv1', desc:'Her oyuna Lv1 donanma ile başla.', cost:150, type:'gems', icon:'💎', consumable:false },
   { id:'navy2', title:'⚓x2 Donanma Lv2', desc:'Her oyuna Lv2 donanma ile başla.', cost:500, type:'gems', icon:'💎', consumable:false },
   { id:'navy3', title:'⚓x3 Donanma Lv3', desc:'Her oyuna Lv3 donanma ile başla.', cost:1500, type:'gems', icon:'💎', consumable:false },
@@ -845,8 +806,7 @@ const SHOP_POOL = [
   { id:'reroll3', title:'🎲x3 Şans +3', desc:'Kalıcı +3 (en yüksek paket geçerli).', cost:8000, type:'gold', icon:'🪙', consumable:false },
   { id:'reroll4', title:'🎲x4 Şans +4', desc:'Kalıcı +4 (en yüksek paket geçerli).', cost:12000, type:'gold', icon:'🪙', consumable:false },
   { id:'reroll5', title:'🎲x5 Şans +5', desc:'Kalıcı +5 (en yüksek paket geçerli).', cost:16000, type:'gold', icon:'🪙', consumable:false },
-
-  // TÜKETİLEBİLİR (consumable:true)
+  // TÜKETİLEBİLİR
   { id:'gold1', title:'💰 Altın +500', desc:'Anında +500 Altın.', cost:30, type:'gems', icon:'💎', consumable:true },
   { id:'gold2', title:'💰 Altın +1000', desc:'Anında +1000 Altın.', cost:50, type:'gems', icon:'💎', consumable:true },
   { id:'gold3', title:'💰 Altın +2500', desc:'Anında +2500 Altın.', cost:120, type:'gems', icon:'💎', consumable:true },
@@ -857,12 +817,11 @@ const SHOP_POOL = [
   { id:'nuke2', title:'💣💣 Çifte Bomba', desc:'Sonraki oyunda 2 rakibi yok et.', cost:800, type:'gems', icon:'💎', consumable:true },
   { id:'nuke3', title:'☢️ Kıyamet Bombası', desc:'Sonraki oyunda tüm rakiplere %30 hasar.', cost:2500, type:'gems', icon:'💎', consumable:true },
   { id:'bonus1', title:'🎁 Günlük Hediye', desc:'Anında +500 Altın +100 Odun.', cost:0, type:'gold', icon:'🎁', consumable:true },
-  { id:'bonus2', title:'💎 Elmas Kesesi', desc:'Anında +50 Elmas.', cost:100, type:'gold', icon:'🪙', consumable:true },
+  { id:'bonus2', title:'💎 Elmas Kesesi', desc:'Anında +50 Elmas.', cost:1000, type:'gold', icon:'🪙', consumable:true },
   { id:'bonus3', title:'🪵 Odun Sandığı', desc:'Anında +2000 Odun.', cost:50, type:'gems', icon:'💎', consumable:true }
 ];
 
 function getShopItems() { return SHOP_POOL; }
-
 function openShop() { checkShopReset(); $('shop-modal').classList.add('show'); renderShop(); }
 function closeShop() { $('shop-modal').classList.remove('show'); }
 
@@ -871,7 +830,6 @@ function renderShop() {
   const items = getShopItems();
   let html = '';
   items.forEach(it => {
-    // Kalıcı eşya daha önce alınmışsa kilitli (dönem yenilense bile satın alınamaz)
     const isOwned = !it.consumable && purchased[it.id];
     const canAfford = res[it.type] >= it.cost;
     let btnText;
@@ -889,12 +847,11 @@ function renderShop() {
 function buyItem(id, type, cost) {
   const item = SHOP_POOL.find(x => x.id === id);
   if (!item) return;
-  if (!item.consumable && purchased[id]) return; // Kalıcı zaten sahip
+  if (!item.consumable && purchased[id]) return;
   if (res[type] < cost) return;
   res[type] -= cost;
 
   if (item.consumable) {
-    // Tüketilebilir — anında kaynak veya sayaç
     if (id === 'bonus1') { res.gold += 500; res.wood += 100; }
     else if (id === 'bonus2') { res.gems += 50; }
     else if (id === 'bonus3') { res.wood += 2000; }
@@ -908,8 +865,17 @@ function buyItem(id, type, cost) {
     else if (id === 'nuke2') { pendingNukes.nuke2++; savePendingNukes(); }
     else if (id === 'nuke3') { pendingNukes.nuke3++; savePendingNukes(); }
   } else {
-    // Kalıcı — purchased'e yaz, tekrar alınamaz
     purchased[id] = true;
+    // NAVY CASCADE
+    if (id === 'navy5') { purchased.navy1 = purchased.navy2 = purchased.navy3 = purchased.navy4 = true; }
+    else if (id === 'navy4') { purchased.navy1 = purchased.navy2 = purchased.navy3 = true; }
+    else if (id === 'navy3') { purchased.navy1 = purchased.navy2 = true; }
+    else if (id === 'navy2') { purchased.navy1 = true; }
+    // REROLL CASCADE
+    if (id === 'reroll5') { purchased.reroll1 = purchased.reroll2 = purchased.reroll3 = purchased.reroll4 = true; }
+    else if (id === 'reroll4') { purchased.reroll1 = purchased.reroll2 = purchased.reroll3 = true; }
+    else if (id === 'reroll3') { purchased.reroll1 = purchased.reroll2 = true; }
+    else if (id === 'reroll2') { purchased.reroll1 = true; }
     savePurchased();
   }
 
@@ -1024,13 +990,15 @@ function showRerollModal() {
   $('rerollName').textContent = names[tempPlayerId]; $('rerollLeft').textContent = rerollsLeft; $('rerollBtn').disabled = rerollsLeft===0;
 }
 
-// BİRİKME YOK: en yüksek paket geçerli
 function getRerollBonus() {
   let maxBonus = 0;
   for (let i=1; i<=5; i++) if (purchased['reroll'+i] && i > maxBonus) maxBonus = i;
   return maxBonus;
 }
 
+// ═══════════════════════════════════════════════════════════════════
+// DÜZELTME #1: Nuke ÖNCE uygulanır, isIsland SONRA hesaplanır
+// ═══════════════════════════════════════════════════════════════════
 function startActualGame() {
   playerId = tempPlayerId; botIds = pendingBotIds;
   turn = 1; selected = playerId; over = false; groupSeq = 1; logLines = []; isBotTurn = false;
@@ -1041,23 +1009,14 @@ function startActualGame() {
   const BOT_COLORS = ['#00e5ff','#a200ff','#ffea00','#00ff66','#ff8c00','#ff00ff','#ffffff','#8b0000','#008080','#b8860b','#ff6b9d','#4a90e2','#7ed321','#ffb74d','#ba68c8'];
   for (let i=0; i<botIds.length; i++) colors[botIds[i]] = BOT_COLORS[i%BOT_COLORS.length];
 
-  isIsland = new Array(M+1).fill(false);
-  for (let i = 1; i <= M; i++) {
-      if (counts[i] > 0 && landNbr[i] && landNbr[i].size === 0) {
-          isIsland[i] = true;
-      }
-  }
-
+  // 1) Navy kalıcı eşyalardan önce ata
   if (purchased.navy5) navy[playerId]=5;
   else if (purchased.navy4) navy[playerId]=4;
   else if (purchased.navy3) navy[playerId]=3;
   else if (purchased.navy2) navy[playerId]=2;
   else if (purchased.navy1) navy[playerId]=1;
 
-  if (isIsland[playerId] && navy[playerId] === 0) navy[playerId] = 1;
-  for (const b of botIds) if (isIsland[b] && navy[b] === 0) navy[b] = 1;
-
-  // NUKE — pendingNukes sayaçlarından tüketilir
+  // 2) NUKES uygula (harita değişir)
   if (pendingNukes.nuke3 > 0) {
     for (const b of botIds) { if (counts[b]>0) { for (let i=0; i<W*H; i++) if (grid[i]===b && Math.random()<0.3) { grid[i]=0; } } }
     addLog(`☢️ Kıyamet bombası rakipleri vurdu!`); recompute();
@@ -1074,6 +1033,14 @@ function startActualGame() {
     if (targets.length>0) { let target = targets[Math.floor(Math.random()*targets.length)]; for (let i=0; i<W*H; i++) if (grid[i]===target) grid[i]=playerId; addLog(`💣 Nükleer bomba ${names[target]} ülkesini yok etti!`); recompute(); }
     pendingNukes.nuke1--; savePendingNukes();
   }
+
+  // 3) isIsland NÜKE SONRASI hesapla (yeni adalar tespit edilir)
+  isIsland = new Array(M+1).fill(false);
+  for (let i = 1; i <= M; i++) {
+      if (counts[i] > 0 && landNbr[i] && landNbr[i].size === 0) isIsland[i] = true;
+  }
+  if (isIsland[playerId] && navy[playerId] === 0) navy[playerId] = 1;
+  for (const b of botIds) if (isIsland[b] && navy[b] === 0) navy[b] = 1;
 
   scale = fitScale * 2.0; centerMap();
   $('overlay').classList.add('hidden'); addLog(`Oyun Başladı! Ülken: ${names[playerId]}`);
@@ -1150,9 +1117,7 @@ function transfer(from, to, k, sea) {
     if (!queue.length) { queue=seed(); if(!queue.length) break; }
     const i = queue.shift(); if (grid[i]!==from) continue;
     grid[i] = to; moved++;
-    for (const nb of nbrs8(i)) {
-        if (grid[nb]===from) queue.push(nb);
-    }
+    for (const nb of nbrs8(i)) { if (grid[nb]===from) queue.push(nb); }
   }
   return moved;
 }
@@ -1190,13 +1155,11 @@ function attack(a, d, k) {
 }
 
 function req(a, L) { return baseCells[a] + Math.max(L, Math.ceil(baseCells[a]*0.05*L)); }
-
 function canUpgrade(a) {
   if (navy[a] >= 5) return false;
   if (isIsland && isIsland[a]) return true;
   return counts[a] >= req(a, navy[a]+1) && coastCnt[a]>0;
 }
-
 function upgrade(a) {
   if (coastCnt[a]===0 && !(isIsland && isIsland[a])) return { ok:false, msg:`${names[a]} denize sınır değil` };
   if (navy[a]>=5) return { ok:false, msg:'Maks seviye' };
@@ -1208,19 +1171,15 @@ function upgrade(a) {
 
 function breakAlliance(a, t) {
   if (group[a] && group[a] === group[t]) {
-    const g = group[a];
-    group[t] = 0;
+    const g = group[a]; group[t] = 0;
     if (members(g) < 2) for(let i=1;i<=M;i++) if(group[i]===g) group[i]=0;
     if (a===playerId) trackStat('alliancesBroken');
     return { ok:true, msg:`${names[a]} - ${names[t]} ittifakı bozuldu` };
   }
   return { ok:false, msg:'Zaten müttefik değilsiniz' };
 }
-
 function toggleAlliance(a, t) {
-  if (group[a] && group[a]===group[t]) {
-    return breakAlliance(a, t);
-  }
+  if (group[a] && group[a]===group[t]) return breakAlliance(a, t);
   if (group[t]) return { ok:false, msg:'Hedef başka ittifakta' };
   if (!adj[a].has(t)) return { ok:false, msg:'Sadece komşularla' };
   const g = group[a] || groupSeq; const size = group[a] ? members(g) : 1;
@@ -1239,13 +1198,11 @@ async function playerAct(fn) {
   const r = fn(); addLog(r.msg);
   if (!r.ok) return;
   saveGameState();
-
   if (tut.active) {
     const wf = TUT_STEPS[tut.i]?.waitFor;
     if (wf === 'attackClicked') { advanceTut(); return; }
     if (wf === 'endTurnClicked') { advanceTut(); }
   }
-
   await endTurn();
 }
 
@@ -1257,8 +1214,7 @@ function showBotToast(title, body, type) {
 function hideBotToast() { $('bot-toast').className = ''; }
 
 async function botAttackWithAnim(b, t, k) {
-  const beforeB = counts[b];
-  const beforeT = counts[t];
+  const beforeB = counts[b]; const beforeT = counts[t];
   botAttackerId = b; botDefenderId = t; needDraw = true;
   showBotToast(`🤖 ${names[b]}`, `→ ${names[t]}'e saldırıyor...`, 'info');
   await sleep(appSettings.fastBots ? 600 : 1200);
@@ -1273,23 +1229,19 @@ async function botAttackWithAnim(b, t, k) {
   await sleep(appSettings.fastBots ? 800 : 2000);
   botAttackerId = 0; botDefenderId = 0; needDraw = true;
 }
-
 async function botUpgradeWithAnim(b) {
   const r = upgrade(b);
   if (r.ok) {
     showBotToast(`🤖 ${names[b]}`, `⚓ Donanma Lv${navy[b]}'e yükseltildi`, 'info');
-    addLog(r.msg);
-    recompute(); updateHud();
+    addLog(r.msg); recompute(); updateHud();
     await sleep(appSettings.fastBots ? 600 : 1200);
   }
 }
-
 async function botAllianceWithAnim(b, t) {
   const r = toggleAlliance(b, t);
   if (r.ok) {
     showBotToast(`🤖 ${names[b]}`, `🤝 ${names[t]} ile ittifak kurdu`, 'info');
-    addLog(r.msg);
-    await sleep(appSettings.fastBots ? 600 : 1200);
+    addLog(r.msg); await sleep(appSettings.fastBots ? 600 : 1200);
   }
 }
 
@@ -1297,7 +1249,6 @@ async function endTurn() {
   isBotTurn = true;
   updateHud(); updatePanel();
   hideBotToast();
-
   if (!tut.active) {
     for (const b of botIds) {
       if (!over && counts[b]>0) {
@@ -1308,9 +1259,7 @@ async function endTurn() {
         updateHud(); updatePanel();
       }
     }
-  } else {
-    await sleep(300);
-  }
+  } else { await sleep(300); }
 
   hideBotToast();
   botAttackerId = 0; botDefenderId = 0;
@@ -1340,10 +1289,7 @@ async function botTurn(b) {
   const hard = d==='hard', med = d==='medium';
   const nb = [...adj[b]].filter(t => counts[t]>0 && !allied(b, t));
 
-  if (canUpgrade(b) && Math.random() < (hard?0.9:med?0.6:0.3)) {
-    await botUpgradeWithAnim(b);
-    return;
-  }
+  if (canUpgrade(b) && Math.random() < (hard?0.9:med?0.6:0.3)) { await botUpgradeWithAnim(b); return; }
 
   if (d==='easy') {
     if (nb.length && Math.random()<0.7) {
@@ -1355,49 +1301,34 @@ async function botTurn(b) {
   }
 
   nb.sort((x,y) => counts[x]-counts[y]);
-
   if (nb.length>0) {
     let weak = undefined;
-    if (hard) {
-      weak = nb.find(t => counts[t] < mine * 0.8);
-    } else {
-      weak = nb.find(t => counts[t]<mine);
-    }
+    if (hard) weak = nb.find(t => counts[t] < mine * 0.8);
+    else weak = nb.find(t => counts[t]<mine);
     if (weak!==undefined) {
       let commit;
       if (hard) {
         const ratio = mine/Math.max(1, counts[weak]);
         commit = Math.floor(mine*(ratio>2?0.9:0.8));
-      } else {
-        commit = Math.floor(mine*(0.5+Math.random()*0.3));
-      }
+      } else commit = Math.floor(mine*(0.5+Math.random()*0.3));
       commit = Math.max(1, Math.min(mine, commit));
-      await botAttackWithAnim(b, weak, commit);
-      return;
+      await botAttackWithAnim(b, weak, commit); return;
     }
     if (hard || (med && Math.random()<0.5)) {
       const strong = nb.filter(t => counts[t] > mine * 1.5).sort((x,y) => counts[y]-counts[x])[0];
-      if (strong!==undefined && !allied(b, strong) && Math.random()<(hard?0.6:0.3)) {
-         await botAllianceWithAnim(b, strong);
-         return;
-      }
+      if (strong!==undefined && !allied(b, strong) && Math.random()<(hard?0.6:0.3)) { await botAllianceWithAnim(b, strong); return; }
     }
     if (hard || Math.random()<0.5) {
       const t = nb[0];
       const k = Math.max(1, Math.floor(mine*(hard?0.6:0.4)));
-      await botAttackWithAnim(b, t, k);
-      return;
+      await botAttackWithAnim(b, t, k); return;
     }
   }
-
   if (navy[b]===5) {
     const seas = [];
     for (let i=1; i<=M; i++) if (counts[i]>0 && coastCnt[i]>0 && i!==b && !adj[b].has(i) && !allied(b, i)) seas.push(i);
     seas.sort((x,y) => counts[x]-counts[y]);
-    if (seas.length && Math.random()<(hard?0.8:0.4)) {
-      await botAttackWithAnim(b, seas[0], Math.ceil(mine*0.5));
-      return;
-    }
+    if (seas.length && Math.random()<(hard?0.8:0.4)) { await botAttackWithAnim(b, seas[0], Math.ceil(mine*0.5)); return; }
   }
 }
 
@@ -1462,6 +1393,10 @@ document.addEventListener('visibilitychange', () => {
 });
 window.addEventListener('beforeunload', () => { if (!over && playerId > 0 && !isBotTurn) saveGameState(); });
 
+// ═══════════════════════════════════════════════════════════════════
+// DÜZELTME #2: endGame içinde altın/mag zafer ödülü YOK (silinmiş)
+// Altın/mag eşyaları artık anında kaynak veriyor, zaferde tetiklenmiyor
+// ═══════════════════════════════════════════════════════════════════
 function endGame(win, text) {
   over = true;
   hideBotToast();
@@ -1475,7 +1410,6 @@ function endGame(win, text) {
       if(turn<globalStats.fastestWinTurn) { globalStats.fastestWinTurn=turn; saveGlobalStats(); checkAchievements(); }
       if(globalStats.battlesInCurrentGame===0) { globalStats.pacifistWins=(globalStats.pacifistWins||0)+1; saveGlobalStats(); checkAchievements(); }
       if(group[playerId]!==0 && members(group[playerId])>1) { globalStats.alliedWins=(globalStats.alliedWins||0)+1; saveGlobalStats(); checkAchievements(); }
-      // NOT: gold/mag artık kalıcı eşya değil — zafer ödülü yok
       checkChallengeSuccess();
     } catch(e) {}
   }
@@ -1538,9 +1472,8 @@ function updatePanel() {
   }
 
   if (s===p) {
-    if (!isIsland[p] && coastCnt[p]===0) {
-      addBtn('⚓ Denize sınır yok', null, true);
-    } else if (navy[p]<5) {
+    if (!isIsland[p] && coastCnt[p]===0) addBtn('⚓ Denize sınır yok', null, true);
+    else if (navy[p]<5) {
       const nxt = navy[p]+1;
       addBtn(`⚓ Lv${navy[p]}→${nxt} (${counts[p]}/${req(p,nxt)})`, () => playerAct(()=>upgrade(playerId)), !canUpgrade(p), 'green');
     } else addBtn('⚓ Lv5 (Maks)', null, true);
@@ -1573,7 +1506,6 @@ function selectCountry(id) {
   $('slider').value = Math.max(1, Math.floor(counts[playerId]/2));
   updatePanel();
   needDraw = true;
-
   if (tut.active) {
     const step = TUT_STEPS[tut.i];
     if (step) {
@@ -1618,15 +1550,13 @@ function draw() {
   }
 
   if (isAnimating) {
-    ctx.fillStyle = 'rgba(0,0,0,0.5)';
-    ctx.fillRect(0, 0, cw, ch);
+    ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillRect(0, 0, cw, ch);
     const pulse = (Math.sin(Date.now() / 150) + 1) / 2;
     for (let y=y0; y<=y1; y++) for (let x=x0; x<=x1; x++) {
       const i=y*W+x, o=grid[i];
       if (o === botAttackerId || o === botDefenderId) {
         const px = ox+x*s, py = oy+y*s;
-        ctx.fillStyle = colors[o];
-        ctx.fillRect(px+g, py+g, s-2*g, s-2*g);
+        ctx.fillStyle = colors[o]; ctx.fillRect(px+g, py+g, s-2*g, s-2*g);
         if (o === botAttackerId) ctx.strokeStyle = `rgba(255, 220, 0, ${0.5 + pulse * 0.5})`;
         else ctx.strokeStyle = `rgba(255, 50, 50, ${0.5 + pulse * 0.5})`;
         ctx.lineWidth = Math.max(1, s*0.2);
@@ -1656,32 +1586,26 @@ function loop() { if (needDraw || botAttackerId > 0) draw(); requestAnimationFra
 const pts = new Map(); let startX=0, startY=0, dragging=false, pinchD=0, gestured=false;
 const dist2 = () => { const [a,b] = [...pts.values()]; return Math.hypot(a.x-b.x, a.y-b.y); };
 const mid2 = () => { const [a,b] = [...pts.values()]; return { x:(a.x+b.x)/2, y:(a.y+b.y)/2 }; };
-
 function clampView() {
   const mw = W*scale, mh = H*scale;
   ox = mw<cw ? (cw-mw)/2 : Math.min(0, Math.max(cw-mw, ox));
   oy = mh<ch ? (ch-mh)/2 : Math.min(0, Math.max(ch-mh, oy));
 }
 function centerMap() { clampView(); needDraw = true; }
-
 function centerOnCountry(id) {
   let sx=0, sy=0, n=0;
   for (let i=0; i<W*H; i++) if (grid[i]===id) { sx += i%W; sy += (i/W)|0; n++; }
   if (n===0) return;
   const targetScale = Math.min(cw/W, ch/H) * 2.2;
   scale = Math.min(60, Math.max(fitScale*0.9, targetScale));
-  ox = (cw/2) - (sx/n)*scale;
-  oy = (ch/2) - (sy/n)*scale;
-  clampView();
-  needDraw = true;
+  ox = (cw/2) - (sx/n)*scale; oy = (ch/2) - (sy/n)*scale;
+  clampView(); needDraw = true;
 }
-
 function zoomAt(sx, sy, f) {
   const ns = Math.min(60, Math.max(fitScale*0.9, scale*f));
   const r = ns/scale; ox = sx-(sx-ox)*r; oy = sy-(sy-oy)*r;
   scale = ns; clampView(); needDraw = true;
 }
-
 function tap(x, y) {
   if (isBotTurn) return;
   const cx = Math.floor((x-ox)/scale), cy = Math.floor((y-oy)/scale);
@@ -1771,27 +1695,20 @@ const TUT_STEPS = [
 ];
 
 const tut = { active: false, i: 0, targetRect: null };
-
 function isRotated() { return window.matchMedia('(orientation: portrait)').matches; }
-
 function getTargetLocalRect(el) {
   const r = el.getBoundingClientRect();
-  if (!isRotated()) {
-    return { left: r.left, top: r.top, right: r.right, bottom: r.bottom, width: r.width, height: r.height };
-  }
+  if (!isRotated()) return { left: r.left, top: r.top, right: r.right, bottom: r.bottom, width: r.width, height: r.height };
   const vw = window.innerWidth;
   return { left: r.top, top: vw - r.right, right: r.bottom, bottom: vw - r.left, width: r.height, height: r.width };
 }
-
 function getCountryLocalRect(id) {
   let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
   for (let i = 0; i < W*H; i++) {
     if (grid[i] === id) {
       const x = i % W, y = (i / W) | 0;
-      const px = ox + x * scale;
-      const py = oy + y * scale;
-      if (px < minX) minX = px;
-      if (py < minY) minY = py;
+      const px = ox + x * scale, py = oy + y * scale;
+      if (px < minX) minX = px; if (py < minY) minY = py;
       if (px + scale > maxX) maxX = px + scale;
       if (py + scale > maxY) maxY = py + scale;
     }
@@ -1799,7 +1716,6 @@ function getCountryLocalRect(id) {
   if (minX === Infinity) return null;
   return { left: minX, top: minY, right: maxX, bottom: maxY, width: maxX - minX, height: maxY - minY };
 }
-
 function findNeighborCountry() {
   if (!adj[playerId]) return null;
   const nbs = [...adj[playerId]].filter(t => counts[t] > 0 && !allied(playerId, t));
@@ -1807,48 +1723,28 @@ function findNeighborCountry() {
   nbs.sort((a,b) => counts[a] - counts[b]);
   return nbs[0];
 }
-
 function positionBalloon(rect) {
   const balloon = $('tut-balloon');
   const wrapper = $('rotate-wrapper');
   const ww = wrapper.clientWidth, wh = wrapper.clientHeight;
   balloon.style.display = 'block';
   balloon.style.visibility = 'hidden';
-  balloon.style.left = '0px';
-  balloon.style.top = '0px';
-  const bw = balloon.offsetWidth;
-  const bh = balloon.offsetHeight;
+  balloon.style.left = '0px'; balloon.style.top = '0px';
+  const bw = balloon.offsetWidth, bh = balloon.offsetHeight;
   let left, top, arrow;
-  if (rect.top > bh + 25) {
-    left = rect.left + rect.width/2 - bw/2;
-    top = rect.top - bh - 22;
-    arrow = 'arrow-bottom';
-  } else if (rect.bottom + bh + 25 < wh) {
-    left = rect.left + rect.width/2 - bw/2;
-    top = rect.bottom + 22;
-    arrow = 'arrow-top';
-  } else if (rect.right + bw + 25 < ww) {
-    left = rect.right + 22;
-    top = rect.top + rect.height/2 - bh/2;
-    arrow = 'arrow-left';
-  } else {
-    left = rect.left - bw - 22;
-    top = rect.top + rect.height/2 - bh/2;
-    arrow = 'arrow-right';
-  }
+  if (rect.top > bh + 25) { left = rect.left + rect.width/2 - bw/2; top = rect.top - bh - 22; arrow = 'arrow-bottom'; }
+  else if (rect.bottom + bh + 25 < wh) { left = rect.left + rect.width/2 - bw/2; top = rect.bottom + 22; arrow = 'arrow-top'; }
+  else if (rect.right + bw + 25 < ww) { left = rect.right + 22; top = rect.top + rect.height/2 - bh/2; arrow = 'arrow-left'; }
+  else { left = rect.left - bw - 22; top = rect.top + rect.height/2 - bh/2; arrow = 'arrow-right'; }
   left = Math.max(10, Math.min(ww - bw - 10, left));
   top = Math.max(10, Math.min(wh - bh - 10, top));
-  balloon.style.left = left + 'px';
-  balloon.style.top = top + 'px';
-  balloon.style.visibility = 'visible';
-  balloon.className = arrow;
+  balloon.style.left = left + 'px'; balloon.style.top = top + 'px';
+  balloon.style.visibility = 'visible'; balloon.className = arrow;
 }
-
 function showTutStep(idx) {
   if (idx < 0 || idx >= TUT_STEPS.length) return endTut();
   tut.i = idx;
   const step = TUT_STEPS[idx];
-
   if (step.kind === 'welcome' || step.kind === 'action') {
     $('tut-overlay').style.display = 'none';
     $('tut-balloon').style.display = 'none';
@@ -1864,10 +1760,8 @@ function showTutStep(idx) {
     </div>`;
     return;
   }
-
   $('tut-fullscreen').style.display = 'none';
   $('tut-overlay').style.display = 'block';
-
   let targetRect = null;
   if (step.kind === 'game-country') {
     let id;
@@ -1886,7 +1780,6 @@ function showTutStep(idx) {
     const el = document.querySelector(step.target);
     if (el) targetRect = getTargetLocalRect(el);
   }
-
   tut.targetRect = targetRect;
   const spotlight = $('tut-spotlight');
   if (targetRect) {
@@ -1895,72 +1788,41 @@ function showTutStep(idx) {
     spotlight.style.top = (targetRect.top - 8) + 'px';
     spotlight.style.width = (targetRect.width + 16) + 'px';
     spotlight.style.height = (targetRect.height + 16) + 'px';
-  } else {
-    spotlight.style.display = 'none';
-  }
-
+  } else spotlight.style.display = 'none';
   $('tut-step-num').textContent = `Adım ${idx + 1} / ${TUT_STEPS.length}`;
   $('tut-title').textContent = step.title.replace('{name}', appSettings.name).replace('{country}', names[playerId] || '?');
   $('tut-text').textContent = step.text || '';
-
   const nextBtn = $('tut-btn-next');
   if (step.waitFor) nextBtn.style.display = 'none';
   else { nextBtn.style.display = 'block'; nextBtn.textContent = step.btn || 'Anladım →'; }
-
   if (targetRect) positionBalloon(targetRect);
 }
-
 function tutActionOrAdvance() {
   const step = TUT_STEPS[tut.i];
   if (step.kind === 'action' && step.action === 'startGame') {
-    startGameFromMenu();
-    tut.i++;
+    startGameFromMenu(); tut.i++;
     setTimeout(() => showTutStep(tut.i), 500);
     return;
   }
   if (step.isEnd) { endTut(); return; }
   advanceTut();
 }
-
-function advanceTut() {
-  if (!tut.active) return;
-  tut.i++;
-  if (tut.i >= TUT_STEPS.length) return endTut();
-  showTutStep(tut.i);
-}
-
+function advanceTut() { if (!tut.active) return; tut.i++; if (tut.i >= TUT_STEPS.length) return endTut(); showTutStep(tut.i); }
 function skipTut() {
   if (!tut.active) return;
-  tut.active = false;
-  tut.targetRect = null;
-  $('tut-overlay').style.display = 'none';
-  $('tut-fullscreen').style.display = 'none';
-  $('tut-balloon').style.display = 'none';
+  tut.active = false; tut.targetRect = null;
+  $('tut-overlay').style.display = 'none'; $('tut-fullscreen').style.display = 'none'; $('tut-balloon').style.display = 'none';
   localStorage.setItem('hs_tutDone', '1');
   showToast('Rehber atlandı. İyi savaşlar!');
 }
-
 function endTut() {
-  tut.active = false;
-  tut.targetRect = null;
-  $('tut-overlay').style.display = 'none';
-  $('tut-fullscreen').style.display = 'none';
-  $('tut-balloon').style.display = 'none';
+  tut.active = false; tut.targetRect = null;
+  $('tut-overlay').style.display = 'none'; $('tut-fullscreen').style.display = 'none'; $('tut-balloon').style.display = 'none';
   localStorage.setItem('hs_tutDone', '1');
   showToast('🎉 Rehber tamamlandı!');
 }
-
-function startTutorial() {
-  tut.active = true;
-  tut.i = 0;
-  tut.targetRect = null;
-  showTutStep(0);
-}
-
-function restartTutorial() {
-  localStorage.removeItem('hs_tutDone');
-  location.reload();
-}
+function startTutorial() { tut.active = true; tut.i = 0; tut.targetRect = null; showTutStep(0); }
+function restartTutorial() { localStorage.removeItem('hs_tutDone'); location.reload(); }
 
 document.addEventListener('pointerdown', function(e) {
   if (!tut.active) return;
@@ -1972,9 +1834,8 @@ document.addEventListener('pointerdown', function(e) {
   if (step.kind === 'menu' || step.kind === 'setup') {
     const t = document.querySelector(step.target);
     if (t && t.contains(e.target)) allowed = true;
-  } else if (step.kind === 'game-country') {
-    if (e.target.id === 'cv') allowed = true;
-  } else if (step.kind === 'game-ui') {
+  } else if (step.kind === 'game-country') { if (e.target.id === 'cv') allowed = true; }
+  else if (step.kind === 'game-ui') {
     const t = document.querySelector(step.target);
     if (t && t.contains(e.target)) allowed = true;
     if (e.target.closest('#panel')) allowed = true;
@@ -1987,7 +1848,6 @@ document.addEventListener('DOMContentLoaded', () => {
     if (over) return;
     endGame(false, 'Pes ettin! Savaş meydanından çekildin.');
   });
-
   document.querySelectorAll('#botCountRow .bc-btn').forEach(btn => {
     btn.onclick = () => {
       document.querySelectorAll('#botCountRow .bc-btn').forEach(b => b.classList.remove('active'));
@@ -2007,12 +1867,8 @@ document.addEventListener('DOMContentLoaded', () => {
 window.addEventListener('load', () => {
   if (typeof am5geodata_worldLow==='undefined') { $('hud1').textContent='Harita yüklenemedi'; return; }
   rasterize(); resize(); setupGameVars(); scaleMenu(); checkTaskResets(); checkChallengeReset(); checkShopReset(); updateResUI(); applySettings();
-
   const loaded = loadGameState();
-
-  if (!loaded && !localStorage.getItem('hs_tutDone')) {
-    setTimeout(() => startTutorial(), 600);
-  }
+  if (!loaded && !localStorage.getItem('hs_tutDone')) setTimeout(() => startTutorial(), 600);
 
   $('startBtn').onclick = () => {
     let bc = Number(selectedBotCount);
@@ -2020,16 +1876,12 @@ window.addEventListener('load', () => {
     if (bc > 20) bc = 20;
     selectedBotCount = bc;
     if (!selectedDiff) selectedDiff = 'medium';
-    if (!prepareBotAndPlayer(selectedBotCount, selectedDiff)) {
-      showToast('Harita yüklenemedi. Sayfayı yenile.');
-      return;
-    }
+    if (!prepareBotAndPlayer(selectedBotCount, selectedDiff)) { showToast('Harita yüklenemedi. Sayfayı yenile.'); return; }
     const rerollBonus = getRerollBonus();
     rerollsLeft = 3 + rerollBonus;
     if (purchased.luck1) rerollsLeft++;
     showRerollModal();
   };
-
   $('rerollBtn').onclick = () => {
     if (rerollsLeft>0) {
       rerollsLeft--; trackStat('rerollsUsed');
@@ -2038,22 +1890,18 @@ window.addEventListener('load', () => {
       showRerollModal();
     }
   };
-
   $('acceptRerollBtn').onclick = () => { startActualGame(); };
-
   $('againBtn').onclick = () => {
     localStorage.removeItem('ww_gameState_v1');
     $('endCard').style.display='none';
     $('overlay').classList.add('hidden');
     $('menu-container').classList.remove('hidden');
     $('game-ui').classList.remove('show');
-    // purchased ve pendingNukes silinmiyor — kalıcı
     setupGameVars();
     scaleMenu();
   };
-
   loop();
 });
 </script>
 </body>
-  </html>
+    </html>
