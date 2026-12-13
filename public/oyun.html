@@ -178,6 +178,7 @@ button.game-btn.gray{background:#6c757d;}
 .bc-btn.active{background:var(--gold);color:#000;border-color:var(--gold);}
 .bc-btn:active{transform:scale(0.9);}
 .diff-btn{min-width:60px;font-size:12px;}
+.diff-btn.extreme.active{background:#8b0000;border-color:#ff0000;color:#fff;}
 #tut-overlay{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;display:none;z-index:9000;}
 #tut-spotlight{position:absolute;display:none;border:3px solid var(--gold);border-radius:10px;pointer-events:none;box-shadow:0 0 0 9999px rgba(0,0,0,0.75), 0 0 25px rgba(212,175,55,0.9);animation:tutPulse 1.4s infinite;transition:all 0.25s ease-out;}
 @keyframes tutPulse{0%,100%{box-shadow:0 0 0 9999px rgba(0,0,0,0.75), 0 0 20px rgba(212,175,55,0.8);}50%{box-shadow:0 0 0 9999px rgba(0,0,0,0.75), 0 0 40px rgba(212,175,55,1);}}
@@ -209,6 +210,11 @@ button.game-btn.gray{background:#6c757d;}
 #tut-fullscreen button.skip{background:transparent;color:#888;border:2px solid #444;font-size:13px;padding:10px;}
 #tut-fullscreen button.skip:hover{color:#ccc;border-color:#666;}
 .tut-restart-btn{width:100%;background:#3498db;color:#fff;border:none;padding:10px;border-radius:6px;font-weight:bold;cursor:pointer;margin-top:5px;font-family:sans-serif;}
+#ai-thinking{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);background:linear-gradient(135deg,#8b0000,#2d1b69);border:3px solid #ff0000;border-radius:16px;padding:20px 32px;color:#fff;font-family:sans-serif;font-size:16px;font-weight:bold;z-index:9500;display:none;box-shadow:0 10px 40px rgba(255,0,0,0.6), inset 0 0 20px rgba(255,0,0,0.3);text-align:center;min-width:280px;}
+#ai-thinking.show{display:block;animation:aiPulse 1.2s infinite;}
+@keyframes aiPulse{0%,100%{transform:translate(-50%,-50%) scale(1);}50%{transform:translate(-50%,-50%) scale(1.05);}}
+#ai-thinking .ai-spinner{display:inline-block;width:20px;height:20px;border:3px solid rgba(255,255,255,0.3);border-top-color:#fff;border-radius:50%;animation:spin 0.8s linear infinite;margin-right:10px;vertical-align:middle;}
+@keyframes spin{to{transform:rotate(360deg);}}
 </style>
 </head>
 <body class="theme-notebook">
@@ -334,6 +340,7 @@ button.game-btn.gray{background:#6c757d;}
     </div>
 
     <div id="bot-toast"></div>
+    <div id="ai-thinking"><span class="ai-spinner"></span>🤖 Yapay Zeka Düşünüyor...</div>
 
     <div id="game-ui">
       <canvas id="cv"></canvas>
@@ -366,6 +373,7 @@ button.game-btn.gray{background:#6c757d;}
             <button type="button" class="bc-btn diff-btn" data-d="easy">Kolay</button>
             <button type="button" class="bc-btn diff-btn active" data-d="medium">Orta</button>
             <button type="button" class="bc-btn diff-btn" data-d="hard">Zor</button>
+            <button type="button" class="bc-btn diff-btn extreme" data-d="extreme">💀 İmkansız</button>
           </div>
           <button id="startBtn" class="start-btn">Oyuna Başla</button>
         </div>
@@ -422,6 +430,18 @@ let turn = 1, selected = 0, over = false, groupSeq = 1, logLines = [], isBotTurn
 
 let rerollsLeft = 3, tempPlayerId = 0, pendingBotIds = [];
 let selectedBotCount = 3, selectedDiff = 'medium';
+
+// ═══════════════════════════════════════════════════════════════
+// AI YAPILANDIRMASI — TOGETHER AI
+// ═══════════════════════════════════════════════════════════════
+const AI_CONFIG = {
+  endpoint: 'https://api.together.xyz/v1/chat/completions',
+  apiKey: 'td_live_DfCILHcTEVaEwlFMnBbv2ulDQr3qIhVLLJAaWN-J5bM',
+  model: 'meta-llama/Meta-Llama-3.3-70B-Instruct-Turbo',
+  enabled: true,
+  timeoutMs: 25000,
+  maxTokens: 1500
+};
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
@@ -502,7 +522,8 @@ let globalStats = JSON.parse(localStorage.getItem('hs_globalStats_v4')) || {
   totalGamesWon:0, totalBattlesWon:0, totalTerritoriesConquered:0, totalNavyUpgrades:0,
   totalAlliancesFormed:0, totalAlliancesBroken:0, totalRerollsUsed:0, totalSeaWins:0,
   totalNationsDestroyed:0, hardGamesWon:0, maxTerritoriesInOneGame:0, maxPercentageInOneGame:0, fastestWinTurn:999,
-  eventWins:0, maxBattlesInOneGame:0, clutchWins:0, maxAlliancesInOneGame:0, pacifistWins:0, alliedWins:0
+  eventWins:0, maxBattlesInOneGame:0, clutchWins:0, maxAlliancesInOneGame:0, pacifistWins:0, alliedWins:0,
+  extremeGamesWon:0
 };
 function saveGlobalStats() { try { localStorage.setItem('hs_globalStats_v4', JSON.stringify(globalStats)); } catch(e){} }
 
@@ -530,6 +551,10 @@ const ACHIEVEMENTS = [
   { id:'h7', title:'Çılgın', desc:'Zor modda 15 kazan.', target:15, stat:'hardGamesWon', reward:{type:'gems',amount:500,icon:'💎'}, icon:'🤯' },
   { id:'h4', title:'Delirmiş', desc:'Zor modda 25 kazan.', target:25, stat:'hardGamesWon', reward:{type:'gems',amount:800,icon:'💎'}, icon:'😵' },
   { id:'h8', title:'Ölüm Makinesi', desc:'Zor modda 50 kazan.', target:50, stat:'hardGamesWon', reward:{type:'gems',amount:2000,icon:'💎'}, icon:'☠️' },
+  { id:'x1', title:'💀 İnsan Üstü', desc:'İmkansız modda 1 kazan.', target:1, stat:'extremeGamesWon', reward:{type:'gems',amount:200,icon:'💎'}, icon:'☠️' },
+  { id:'x2', title:'💀💀 Yenilmez', desc:'İmkansız modda 3 kazan.', target:3, stat:'extremeGamesWon', reward:{type:'gems',amount:500,icon:'💎'}, icon:'🔥' },
+  { id:'x3', title:'💀💀💀 Kıyamet', desc:'İmkansız modda 5 kazan.', target:5, stat:'extremeGamesWon', reward:{type:'gems',amount:1500,icon:'💎'}, icon:'🌋' },
+  { id:'x4', title:'💀x4 Tanrı Katili', desc:'İmkansız modda 10 kazan.', target:10, stat:'extremeGamesWon', reward:{type:'gems',amount:5000,icon:'💎'}, icon:'⚡' },
   { id:'t6', title:'Küçük Fatih', desc:'10 toprak ele geçir.', target:10, stat:'totalTerritoriesConquered', reward:{type:'gold',amount:500,icon:'🪙'}, icon:'🏘️' },
   { id:'t7', title:'Köy Ağası', desc:'50 toprak ele geçir.', target:50, stat:'totalTerritoriesConquered', reward:{type:'gold',amount:1000,icon:'🪙'}, icon:'🏡' },
   { id:'t1', title:'İşgalci', desc:'100 toprak ele geçir.', target:100, stat:'totalTerritoriesConquered', reward:{type:'gold',amount:2000,icon:'🪙'}, icon:'🗺️' },
@@ -742,7 +767,8 @@ const CHALLENGE_POOL = [
   { id:'ch9', title:'Zorlu Zafer', desc:'Zor modda kazan.', type:'hardwin', target:1, icon:'🛡️', reward:{amount:100} },
   { id:'ch10', title:'ABD', desc:'ABD ile kazan.', type:'country', target:'ABD', icon:'🇺🇸', reward:{amount:50} },
   { id:'ch11', title:'Çin', desc:'Çin ile kazan.', type:'country', target:'Çin', icon:'🇨🇳', reward:{amount:50} },
-  { id:'ch12', title:'Hızlı Zafer', desc:'10 turda bitir.', type:'turns', target:10, icon:'🌩️', reward:{amount:150} }
+  { id:'ch12', title:'Hızlı Zafer', desc:'10 turda bitir.', type:'turns', target:10, icon:'🌩️', reward:{amount:150} },
+  { id:'ch13', title:'İmkansız Zafer', desc:'İmkansız modda kazan.', type:'extremewin', target:1, icon:'💀', reward:{amount:500} }
 ];
 let challengeData = JSON.parse(localStorage.getItem('hs_challengeData_v4')) || { lastDate:"", active:[], completed:[], claimed:[] };
 function saveChallengeData() { try { localStorage.setItem('hs_challengeData_v4', JSON.stringify(challengeData)); } catch(e){} }
@@ -781,13 +807,12 @@ function checkChallengeSuccess() {
     else if (c.type==='battles') { if (globalStats.battlesInCurrentGame>=c.target) ok=true; }
     else if (c.type==='territory') { if (globalStats.maxTerritoriesInOneGame>=c.target) ok=true; }
     else if (c.type==='hardwin') { if (selectedDiff==='hard') ok=true; }
+    else if (c.type==='extremewin') { if (selectedDiff==='extreme') ok=true; }
     if (ok) { challengeData.completed.push(c.id); saveChallengeData(); showToast(`⚔️ ${c.title}!`); }
   });
 }
 
-// Mağaza — bonus2 oranı 1000 altın → 50 elmas (1 elmas = 20 altın)
 const SHOP_POOL = [
-  // KALICI
   { id:'navy1', title:'⚓ Donanma Lv1', desc:'Her oyuna Lv1 donanma ile başla.', cost:150, type:'gems', icon:'💎', consumable:false },
   { id:'navy2', title:'⚓x2 Donanma Lv2', desc:'Her oyuna Lv2 donanma ile başla.', cost:500, type:'gems', icon:'💎', consumable:false },
   { id:'navy3', title:'⚓x3 Donanma Lv3', desc:'Her oyuna Lv3 donanma ile başla.', cost:1500, type:'gems', icon:'💎', consumable:false },
@@ -806,7 +831,6 @@ const SHOP_POOL = [
   { id:'reroll3', title:'🎲x3 Şans +3', desc:'Kalıcı +3 (en yüksek paket geçerli).', cost:8000, type:'gold', icon:'🪙', consumable:false },
   { id:'reroll4', title:'🎲x4 Şans +4', desc:'Kalıcı +4 (en yüksek paket geçerli).', cost:12000, type:'gold', icon:'🪙', consumable:false },
   { id:'reroll5', title:'🎲x5 Şans +5', desc:'Kalıcı +5 (en yüksek paket geçerli).', cost:16000, type:'gold', icon:'🪙', consumable:false },
-  // TÜKETİLEBİLİR
   { id:'gold1', title:'💰 Altın +500', desc:'Anında +500 Altın.', cost:30, type:'gems', icon:'💎', consumable:true },
   { id:'gold2', title:'💰 Altın +1000', desc:'Anında +1000 Altın.', cost:50, type:'gems', icon:'💎', consumable:true },
   { id:'gold3', title:'💰 Altın +2500', desc:'Anında +2500 Altın.', cost:120, type:'gems', icon:'💎', consumable:true },
@@ -866,19 +890,16 @@ function buyItem(id, type, cost) {
     else if (id === 'nuke3') { pendingNukes.nuke3++; savePendingNukes(); }
   } else {
     purchased[id] = true;
-    // NAVY CASCADE
     if (id === 'navy5') { purchased.navy1 = purchased.navy2 = purchased.navy3 = purchased.navy4 = true; }
     else if (id === 'navy4') { purchased.navy1 = purchased.navy2 = purchased.navy3 = true; }
     else if (id === 'navy3') { purchased.navy1 = purchased.navy2 = true; }
     else if (id === 'navy2') { purchased.navy1 = true; }
-    // REROLL CASCADE
     if (id === 'reroll5') { purchased.reroll1 = purchased.reroll2 = purchased.reroll3 = purchased.reroll4 = true; }
     else if (id === 'reroll4') { purchased.reroll1 = purchased.reroll2 = purchased.reroll3 = true; }
     else if (id === 'reroll3') { purchased.reroll1 = purchased.reroll2 = true; }
     else if (id === 'reroll2') { purchased.reroll1 = true; }
     savePurchased();
   }
-
   saveRes(); renderShop(); updateResUI();
   showToast(`✅ ${item.title} alındı!`);
 }
@@ -996,9 +1017,6 @@ function getRerollBonus() {
   return maxBonus;
 }
 
-// ═══════════════════════════════════════════════════════════════════
-// DÜZELTME #1: Nuke ÖNCE uygulanır, isIsland SONRA hesaplanır
-// ═══════════════════════════════════════════════════════════════════
 function startActualGame() {
   playerId = tempPlayerId; botIds = pendingBotIds;
   turn = 1; selected = playerId; over = false; groupSeq = 1; logLines = []; isBotTurn = false;
@@ -1009,14 +1027,12 @@ function startActualGame() {
   const BOT_COLORS = ['#00e5ff','#a200ff','#ffea00','#00ff66','#ff8c00','#ff00ff','#ffffff','#8b0000','#008080','#b8860b','#ff6b9d','#4a90e2','#7ed321','#ffb74d','#ba68c8'];
   for (let i=0; i<botIds.length; i++) colors[botIds[i]] = BOT_COLORS[i%BOT_COLORS.length];
 
-  // 1) Navy kalıcı eşyalardan önce ata
   if (purchased.navy5) navy[playerId]=5;
   else if (purchased.navy4) navy[playerId]=4;
   else if (purchased.navy3) navy[playerId]=3;
   else if (purchased.navy2) navy[playerId]=2;
   else if (purchased.navy1) navy[playerId]=1;
 
-  // 2) NUKES uygula (harita değişir)
   if (pendingNukes.nuke3 > 0) {
     for (const b of botIds) { if (counts[b]>0) { for (let i=0; i<W*H; i++) if (grid[i]===b && Math.random()<0.3) { grid[i]=0; } } }
     addLog(`☢️ Kıyamet bombası rakipleri vurdu!`); recompute();
@@ -1034,7 +1050,6 @@ function startActualGame() {
     pendingNukes.nuke1--; savePendingNukes();
   }
 
-  // 3) isIsland NÜKE SONRASI hesapla (yeni adalar tespit edilir)
   isIsland = new Array(M+1).fill(false);
   for (let i = 1; i <= M; i++) {
       if (counts[i] > 0 && landNbr[i] && landNbr[i].size === 0) isIsland[i] = true;
@@ -1245,48 +1260,178 @@ async function botAllianceWithAnim(b, t) {
   }
 }
 
-async function endTurn() {
-  isBotTurn = true;
-  updateHud(); updatePanel();
-  hideBotToast();
-  if (!tut.active) {
-    for (const b of botIds) {
-      if (!over && counts[b]>0) {
-        try {
-          if (appSettings.camFollow) { centerOnCountry(b); needDraw = true; await sleep(300); }
-          await botTurn(b);
-        } catch(e) { console.error('Bot error:', e); }
-        updateHud(); updatePanel();
+// ═══════════════════════════════════════════════════════════════
+// AI BATCH MOTORU — TÜM EXTREME BOTLAR TEK ÇAĞRIDA
+// ═══════════════════════════════════════════════════════════════
+
+function buildBotState(b) {
+  const neighbors = [...adj[b]].map(t => ({
+    id: t,
+    name: names[t],
+    count: counts[t],
+    allied: allied(b, t) ? 1 : 0
+  }));
+  const seaTargets = [];
+  if (navy[b] === 5) {
+    for (let i = 1; i <= M; i++) {
+      if (counts[i] > 0 && coastCnt[i] > 0 && i !== b && !adj[b].has(i) && !allied(b, i)) {
+        seaTargets.push({ id: i, name: names[i], count: counts[i] });
       }
     }
-  } else { await sleep(300); }
+  }
+  return {
+    id: b,
+    name: names[b],
+    count: counts[b],
+    navy: navy[b],
+    canUpgrade: canUpgrade(b) ? 1 : 0,
+    neighbors,
+    seaTargets: seaTargets.slice(0, 10)
+  };
+}
 
-  hideBotToast();
-  botAttackerId = 0; botDefenderId = 0;
-  isBotTurn = false;
-  turn++; recompute();
+function buildBatchSystemPrompt() {
+  return `Sen bir dünya haritası strateji oyununda YAPAY ZEKA BOTlarısın.
+Görev: Sana verilen TÜM botlar için TEK TURDA oynanacak EN İYİ hamleyi belirle.
 
-  if (counts[playerId]===0) return endGame(false, 'Tüm topraklarını kaybettin.');
-  let activeBots = botIds.filter(b => counts[b] > 0);
-  if (activeBots.length === 0) return endGame(true, 'Haritadaki tüm rakipleri yok ettin!');
+KURALLAR:
+- Her bot bağımsız oynar, kendi çıkarını maksimize eder.
+- Saldırı kazanma şansı ≈ botun_kare_sayısı / (botun + hedefin kare sayısı).
+- Amaç: hayatta kal, toprak kazan, donanma güçlendir, güçlü komşularla ittifak yap.
+- Saldırırken zayıf komşuları seç. Güçlü komşulara saldırma (kaybedersin).
+- "commit" oranı: 0.3 = %30 kare gönder, 1.0 = tüm kareleri gönder.
+- Saldırı kazanma şansı <%50 ise ya commit artır ya da saldırma.
+- Donanma yükseltmesi yapabiliyorsan ve toprak yetiyorsa öncelik ver.
+- İttifak sadece güçlü komşularla yapılır (senden güçlü olanlarla).
 
-  let mine = 0;
-  for (let i=1; i<=M; i++) if (i===playerId||(group[playerId]&&group[i]===group[playerId])) mine += counts[i];
-  if (mine===landTotal) return endGame(true, 'Tüm dünyaya hakim oldun!');
+CEVAP FORMATI — SADECE JSON döndür, başka hiçbir şey yazma:
+{
+  "<bot_id>": { "action": "attack|upgrade|alliance|pass", "target": <hedef_id_veya_null>, "commit": <0.3-1.0_veya_null> }
+}
 
-  let pct = Math.floor((mine/landTotal)*100);
-  if(pct>(globalStats.maxPercentageInOneGame||0)) { globalStats.maxPercentageInOneGame=pct; saveGlobalStats(); checkAchievements(); }
+Kurallara uy. Geçersiz hedef/aksiyon yazma.`;
+}
 
-  if (counts[selected]===0) selected = playerId;
-  if (appSettings.camFollow) centerOnCountry(playerId);
-  updateHud(); updatePanel(); needDraw = true;
-  saveGameState();
+function buildBatchUserPrompt(botStates) {
+  return `Tur ${turn}. ${botStates.length} bot oynuyor. Her biri için en iyi hamleyi seç.
+
+Bot verileri:
+${JSON.stringify(botStates, null, 2)}
+
+SADECE JSON cevap ver.`;
+}
+
+async function fetchAllAIMoves(extremeBots) {
+  if (!AI_CONFIG.enabled || !AI_CONFIG.endpoint) {
+    console.warn('AI devre dışı → fallback');
+    return null;
+  }
+  const botStates = extremeBots.map(b => buildBotState(b));
+  const systemPrompt = buildBatchSystemPrompt();
+  const userPrompt = buildBatchUserPrompt(botStates);
+
+  try {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), AI_CONFIG.timeoutMs);
+
+    const res = await fetch(AI_CONFIG.endpoint, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${AI_CONFIG.apiKey}`
+      },
+      body: JSON.stringify({
+        model: AI_CONFIG.model,
+        messages: [
+          { role: 'system', content: systemPrompt },
+          { role: 'user', content: userPrompt }
+        ],
+        temperature: 0.4,
+        max_tokens: AI_CONFIG.maxTokens,
+        response_format: { type: 'json_object' }
+      }),
+      signal: controller.signal
+    });
+    clearTimeout(timeout);
+
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    const raw = data.choices?.[0]?.message?.content || data.content || data.output || '';
+    const cleaned = String(raw).replace(/```json|```/g, '').trim();
+    const moves = JSON.parse(cleaned);
+    console.log('🤖 AI hamleleri:', moves);
+    return moves;
+  } catch(e) {
+    console.error('❌ AI batch fail:', e);
+    if (e.name === 'AbortError') {
+      showToast('⏱️ AI zaman aşımı — Zor moda düşülüyor');
+    } else if (e.message && (e.message.includes('Failed to fetch') || e.message.includes('CORS'))) {
+      showToast('🌐 AI bağlantı hatası — CORS olabilir, abine sor');
+    } else if (e.message && e.message.startsWith('HTTP')) {
+      showToast(`❌ AI hatası: ${e.message}`);
+    } else if (e instanceof SyntaxError) {
+      showToast('⚠️ AI geçersiz JSON döndü — Zor moda düşülüyor');
+    }
+    return null;
+  }
+}
+
+function validateAIMove(b, move) {
+  if (!move || typeof move !== 'object') return null;
+  const { action, target, commit } = move;
+  const c = Math.max(0.1, Math.min(1.0, Number(commit) || 0.6));
+
+  if (action === 'upgrade' && canUpgrade(b)) return { action:'upgrade' };
+
+  if (action === 'attack' && target) {
+    if (canLandAttack(b, target)) return { action:'attack', target, commit:c, sea:false };
+    if (canSeaAttack(b, target)) return { action:'attack', target, commit:c, sea:true };
+  }
+  if (action === 'alliance' && target && adj[b].has(target) && !allied(b, target) && !group[target]) {
+    return { action:'alliance', target };
+  }
+  return null;
+}
+
+async function executeAIMove(b, move) {
+  if (!move) return;
+  if (move.action === 'upgrade') { await botUpgradeWithAnim(b); return; }
+  if (move.action === 'alliance') { await botAllianceWithAnim(b, move.target); return; }
+  if (move.action === 'attack') {
+    const k = Math.max(1, Math.floor(counts[b] * move.commit));
+    await botAttackWithAnim(b, move.target, k);
+    return;
+  }
+}
+
+async function hardFallbackTurn(b) {
+  const nb = [...adj[b]].filter(t => counts[t]>0 && !allied(b, t));
+  if (canUpgrade(b) && Math.random() < 0.9) { await botUpgradeWithAnim(b); return; }
+  nb.sort((x,y) => counts[x]-counts[y]);
+  if (nb.length) {
+    let weak = nb.find(t => counts[t] < counts[b] * 0.8);
+    if (weak !== undefined) {
+      const ratio = counts[b]/Math.max(1, counts[weak]);
+      const commit = Math.floor(counts[b]*(ratio>2?0.9:0.8));
+      await botAttackWithAnim(b, weak, Math.max(1, Math.min(counts[b], commit)));
+      return;
+    }
+    const t = nb[0];
+    await botAttackWithAnim(b, t, Math.max(1, Math.floor(counts[b]*0.6)));
+    return;
+  }
+  if (navy[b]===5) {
+    const seas = [];
+    for (let i=1; i<=M; i++) if (counts[i]>0 && coastCnt[i]>0 && i!==b && !adj[b].has(i) && !allied(b, i)) seas.push(i);
+    seas.sort((x,y) => counts[x]-counts[y]);
+    if (seas.length && Math.random()<0.8) { await botAttackWithAnim(b, seas[0], Math.ceil(counts[b]*0.5)); return; }
+  }
 }
 
 async function botTurn(b) {
   const d = diff[b], mine = counts[b];
   if (mine===0) return;
-  const hard = d==='hard', med = d==='medium';
+  const hard = d==='hard' || d==='extreme', med = d==='medium';
   const nb = [...adj[b]].filter(t => counts[t]>0 && !allied(b, t));
 
   if (canUpgrade(b) && Math.random() < (hard?0.9:med?0.6:0.3)) { await botUpgradeWithAnim(b); return; }
@@ -1330,6 +1475,70 @@ async function botTurn(b) {
     seas.sort((x,y) => counts[x]-counts[y]);
     if (seas.length && Math.random()<(hard?0.8:0.4)) { await botAttackWithAnim(b, seas[0], Math.ceil(mine*0.5)); return; }
   }
+}
+
+async function endTurn() {
+  isBotTurn = true;
+  updateHud(); updatePanel();
+  hideBotToast();
+
+  const activeBots = botIds.filter(b => !over && counts[b] > 0);
+  const extremeBots = activeBots.filter(b => diff[b] === 'extreme');
+  const otherBots = activeBots.filter(b => diff[b] !== 'extreme');
+
+  if (!tut.active) {
+    for (const b of otherBots) {
+      try {
+        if (appSettings.camFollow) { centerOnCountry(b); needDraw = true; await sleep(300); }
+        await botTurn(b);
+      } catch(e) { console.error('Bot error:', e); }
+      updateHud(); updatePanel();
+    }
+  }
+
+  if (extremeBots.length > 0 && !tut.active) {
+    $('ai-thinking').classList.add('show');
+    const aiMoves = await fetchAllAIMoves(extremeBots);
+    $('ai-thinking').classList.remove('show');
+
+    for (const b of extremeBots) {
+      if (over || counts[b] === 0) continue;
+      try {
+        if (appSettings.camFollow) { centerOnCountry(b); needDraw = true; await sleep(250); }
+        const rawMove = aiMoves ? aiMoves[String(b)] : null;
+        const validMove = rawMove ? validateAIMove(b, rawMove) : null;
+        if (validMove) {
+          await executeAIMove(b, validMove);
+        } else {
+          await hardFallbackTurn(b);
+        }
+      } catch(e) { console.error('Extreme bot error:', e); }
+      updateHud(); updatePanel();
+    }
+  } else if (extremeBots.length > 0 && tut.active) {
+    await sleep(300);
+  }
+
+  hideBotToast();
+  botAttackerId = 0; botDefenderId = 0;
+  isBotTurn = false;
+  turn++; recompute();
+
+  if (counts[playerId]===0) return endGame(false, 'Tüm topraklarını kaybettin.');
+  let activeBotsNow = botIds.filter(b => counts[b] > 0);
+  if (activeBotsNow.length === 0) return endGame(true, 'Haritadaki tüm rakipleri yok ettin!');
+
+  let mine = 0;
+  for (let i=1; i<=M; i++) if (i===playerId||(group[playerId]&&group[i]===group[playerId])) mine += counts[i];
+  if (mine===landTotal) return endGame(true, 'Tüm dünyaya hakim oldun!');
+
+  let pct = Math.floor((mine/landTotal)*100);
+  if(pct>(globalStats.maxPercentageInOneGame||0)) { globalStats.maxPercentageInOneGame=pct; saveGlobalStats(); checkAchievements(); }
+
+  if (counts[selected]===0) selected = playerId;
+  if (appSettings.camFollow) centerOnCountry(playerId);
+  updateHud(); updatePanel(); needDraw = true;
+  saveGameState();
 }
 
 function saveGameState() {
@@ -1393,13 +1602,10 @@ document.addEventListener('visibilitychange', () => {
 });
 window.addEventListener('beforeunload', () => { if (!over && playerId > 0 && !isBotTurn) saveGameState(); });
 
-// ═══════════════════════════════════════════════════════════════════
-// DÜZELTME #2: endGame içinde altın/mag zafer ödülü YOK (silinmiş)
-// Altın/mag eşyaları artık anında kaynak veriyor, zaferde tetiklenmiyor
-// ═══════════════════════════════════════════════════════════════════
 function endGame(win, text) {
   over = true;
   hideBotToast();
+  $('ai-thinking').classList.remove('show');
   botAttackerId = 0; botDefenderId = 0;
   localStorage.removeItem('ww_gameState_v1');
 
@@ -1407,6 +1613,7 @@ function endGame(win, text) {
     try {
       trackStat('gamesWon');
       if(selectedDiff==='hard') { globalStats.hardGamesWon++; saveGlobalStats(); checkAchievements(); }
+      if(selectedDiff==='extreme') { globalStats.extremeGamesWon = (globalStats.extremeGamesWon||0) + 1; saveGlobalStats(); checkAchievements(); }
       if(turn<globalStats.fastestWinTurn) { globalStats.fastestWinTurn=turn; saveGlobalStats(); checkAchievements(); }
       if(globalStats.battlesInCurrentGame===0) { globalStats.pacifistWins=(globalStats.pacifistWins||0)+1; saveGlobalStats(); checkAchievements(); }
       if(group[playerId]!==0 && members(group[playerId])>1) { globalStats.alliedWins=(globalStats.alliedWins||0)+1; saveGlobalStats(); checkAchievements(); }
@@ -1682,7 +1889,7 @@ const TUT_STEPS = [
   { kind:'menu', target:'.mm-btn[data-tut="ayarlar"]', title:'⚙️ Ayarlar', text:'Tema, titreşim, rehber ve veri sıfırlama burada. Veri sıfırlama tüm ilerlemeni siler!' },
   { kind:'action', icon:'⚔️', title:'ŞİMDİ OYNA', body:'Menüyü öğrendin. Şimdi bir savaş başlatalım!', btn:'⚔️ Oyuna Başla', action:'startGame' },
   { kind:'setup', target:'#botCountRow', title:'🤖 Bot Sayısı', text:'Kaç rakip istersin? İlk kez oynuyorsan 3 iyi bir başlangıç.' },
-  { kind:'setup', target:'#diffRow', title:'⚔️ Zorluk', text:'Kolay = pasif botlar. Orta = dengeli. Zor = acımasız ve akıllı.' },
+  { kind:'setup', target:'#diffRow', title:'⚔️ Zorluk', text:'Kolay = pasif botlar. Orta = dengeli. Zor = acımasız. 💀 İmkansız = yapay zeka kontrolünde ölümcül rakipler.' },
   { kind:'setup', target:'#startBtn', title:'🎮 Başla', text:'Hazırsan "Oyuna Başla"ya bas. Rastgele bir ülke atanır — dilersen 3 kez değiştirebilirsin.' },
   { kind:'game-country', targetCountry:'player', title:'📍 Ülken', text:'İşte harita! Kırmızı çerçeveli ülke senin: {country}. Diğer renkli ülkeler rakipler.' },
   { kind:'game-country', targetCountry:'player', title:'👆 Ülkene Tıkla', text:'Alt paneli açmak için önce kendi ülkene tıkla.', waitFor:'countrySelected' },
@@ -1904,4 +2111,4 @@ window.addEventListener('load', () => {
 });
 </script>
 </body>
-    </html>
+                                              </html>
