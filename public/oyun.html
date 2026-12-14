@@ -215,6 +215,20 @@ button.game-btn.gray{background:#6c757d;}
 @keyframes aiPulse{0%,100%{transform:translate(-50%,-50%) scale(1);}50%{transform:translate(-50%,-50%) scale(1.05);}}
 #ai-thinking .ai-spinner{display:inline-block;width:20px;height:20px;border:3px solid rgba(255,255,255,0.3);border-top-color:#fff;border-radius:50%;animation:spin 0.8s linear infinite;margin-right:10px;vertical-align:middle;}
 @keyframes spin{to{transform:rotate(360deg);}}
+/* ALLIANCE REQUEST MODAL */
+#alliance-modal{position:fixed;inset:0;background:rgba(0,0,0,0.85);display:none;align-items:center;justify-content:center;z-index:3500;backdrop-filter:blur(5px);padding:20px;font-family:sans-serif;}
+#alliance-modal.show{display:flex;}
+.alliance-card{background:linear-gradient(180deg, #1c2a1e, #0d150e);border:3px solid var(--gold);border-radius:16px;padding:25px;max-width:400px;width:100%;text-align:center;box-shadow:0 10px 40px rgba(0,0,0,0.9), 0 0 40px rgba(212,175,55,0.3);animation:tutFsIn 0.3s ease-out;}
+.alliance-card h3{color:var(--gold);font-size:20px;margin-bottom:12px;}
+.alliance-card p{color:#ddd;font-size:14px;margin-bottom:16px;line-height:1.5;}
+.alliance-thinking{color:#aaa;font-style:italic;}
+.alliance-spinner{display:inline-block;width:16px;height:16px;border:2px solid rgba(255,255,255,0.3);border-top-color:var(--gold);border-radius:50%;animation:spin 0.8s linear infinite;margin-right:8px;vertical-align:middle;}
+.alliance-buttons{display:flex;gap:10px;margin-top:16px;}
+.alliance-buttons button{flex:1;padding:12px;border-radius:8px;border:none;font-weight:bold;font-size:14px;cursor:pointer;font-family:sans-serif;transition:0.2s;}
+.alliance-accept{background:#2fa35b;color:#fff;}
+.alliance-accept:hover{background:#38b66d;}
+.alliance-reject{background:#c0392b;color:#fff;}
+.alliance-reject:hover{background:#d64545;}
 </style>
 </head>
 <body class="theme-notebook">
@@ -342,6 +356,10 @@ button.game-btn.gray{background:#6c757d;}
     <div id="bot-toast"></div>
     <div id="ai-thinking"><span class="ai-spinner"></span>🤖 Yapay Zeka Düşünüyor...</div>
 
+    <div id="alliance-modal">
+      <div class="alliance-card" id="alliance-card-content"></div>
+    </div>
+
     <div id="game-ui">
       <canvas id="cv"></canvas>
       <div id="hud">
@@ -431,9 +449,6 @@ let turn = 1, selected = 0, over = false, groupSeq = 1, logLines = [], isBotTurn
 let rerollsLeft = 3, tempPlayerId = 0, pendingBotIds = [];
 let selectedBotCount = 3, selectedDiff = 'medium';
 
-// ═══════════════════════════════════════════════════════════════
-// AI YAPILANDIRMASI — TOGETHER AI
-// ═══════════════════════════════════════════════════════════════
 const AI_CONFIG = {
   endpoint: 'https://api.together.xyz/v1/chat/completions',
   apiKey: 'td_live_DfCILHcTEVaEwlFMnBbv2ulDQr3qIhVLLJAaWN-J5bM',
@@ -1208,9 +1223,147 @@ function toggleAlliance(a, t) {
   return { ok:true, msg:`${names[a]} - ${names[t]} ittifak kuruldu` };
 }
 
+// ═══════════════════════════════════════════════════════════════
+// YENİ: İTTİFAK TEKLİFİ / CEVAP MEKANİĞİ
+// ═══════════════════════════════════════════════════════════════
+// ONLINE HOOK: mp.js bu değişkeni override edebilir
+// window._customAllianceRequest = async (proposer, target) => {
+//   // Send socket message to server, wait for response, return true/false
+//   return await new Promise(resolve => { /* socket logic */ });
+// };
+// window._customAllianceReceive = async (fromId, fromName) => {
+//   // Show modal to player asking accept/reject, return true/false
+//   return await new Promise(resolve => { /* modal logic */ });
+// };
+
+window._customAllianceRequest = window._customAllianceRequest || null;
+window._customAllianceReceive = window._customAllianceReceive || null;
+
+function botDecideAlliance(bot, proposer) {
+  const d = diff[bot];
+  const botStrength = counts[bot];
+  const proposerStrength = counts[proposer];
+  const ratio = proposerStrength / Math.max(1, botStrength);
+  
+  let chance = 0.5;
+  if (d === 'easy') chance = 0.75;
+  else if (d === 'medium') chance = 0.55;
+  else if (d === 'hard') chance = ratio > 1.3 ? 0.7 : 0.25;
+  else if (d === 'extreme') chance = ratio > 1.8 ? 0.6 : 0.1;
+  
+  return Math.random() < chance;
+}
+
+async function simulateAllianceRequest(proposer, target) {
+  // ONLINE: if custom handler exists, use it (send to server, get response)
+  if (typeof window._customAllianceRequest === 'function') {
+    return await window._customAllianceRequest(proposer, target);
+  }
+  
+  // OFFLINE: simulate bot decision with modal
+  const modal = $('alliance-modal');
+  const card = $('alliance-card-content');
+  
+  card.innerHTML = `
+    <h3>🤝 İttifak Teklifi</h3>
+    <p><b>${names[target]}</b> ülkesine ittifak teklifin iletildi.</p>
+    <p class="alliance-thinking"><span class="alliance-spinner"></span>${names[target]} karar veriyor...</p>
+  `;
+  modal.classList.add('show');
+  
+  await sleep(2000);
+  
+  const accepted = botDecideAlliance(target, proposer);
+  
+  if (accepted) {
+    card.innerHTML = `
+      <h3>✅ Kabul Edildi!</h3>
+      <p><b>${names[target]}</b> ittifak teklifini <b style="color:#2fa35b">kabul etti</b>!</p>
+      <p style="font-size:12px;color:#888;margin-top:8px;">Artık müttefiksiniz.</p>
+    `;
+  } else {
+    card.innerHTML = `
+      <h3>❌ Reddedildi</h3>
+      <p><b>${names[target]}</b> ittifak teklifini <b style="color:#c0392b">reddetti</b>.</p>
+      <p style="font-size:12px;color:#888;margin-top:8px;">Belki başka bir zaman...</p>
+    `;
+  }
+  
+  await sleep(2000);
+  modal.classList.remove('show');
+  
+  return accepted;
+}
+
+async function requestAlliance(a, t) {
+  // Already allied → offer to break
+  if (group[a] && group[a] === group[t]) return breakAlliance(a, t);
+  if (group[t]) return { ok:false, msg:'Hedef başka ittifakta' };
+  if (!adj[a].has(t)) return { ok:false, msg:'Sadece komşularla' };
+  const g = group[a] || groupSeq;
+  const size = group[a] ? members(g) : 1;
+  if (size+1 > maxAlly()) return { ok:false, msg:`Limit: ${maxAlly()}` };
+  
+  // Simulate/await the request-response
+  const accepted = await simulateAllianceRequest(a, t);
+  
+  if (accepted) {
+    const g2 = group[a] || groupSeq;
+    if (!group[a]) groupSeq++;
+    group[a] = g2;
+    group[t] = g2;
+    
+    if (a === playerId) {
+      trackStat('alliancesFormed');
+      globalStats.alliancesInCurrentGame++;
+      if (globalStats.alliancesInCurrentGame > (globalStats.maxAlliancesInOneGame || 0)) {
+        globalStats.maxAlliancesInOneGame = globalStats.alliancesInCurrentGame;
+        saveGlobalStats();
+        checkAchievements();
+      }
+    }
+    
+    return { ok:true, msg:`${names[a]} - ${names[t]} ittifak kuruldu` };
+  } else {
+    return { ok:true, msg:`${names[t]} ittifak teklifini reddetti` };
+  }
+}
+
+// For online mode: when another player sends you an alliance request
+// mp.js should call this
+window.receiveAllianceRequest = async function(fromId, fromName) {
+  if (typeof window._customAllianceReceive === 'function') {
+    return await window._customAllianceReceive(fromId, fromName);
+  }
+  
+  // Default: show modal asking player
+  return new Promise((resolve) => {
+    const modal = $('alliance-modal');
+    const card = $('alliance-card-content');
+    
+    card.innerHTML = `
+      <h3>🤝 İttifak Teklifi</h3>
+      <p><b>${fromName}</b> sana ittifak teklif ediyor.</p>
+      <p>Kabul ediyor musun?</p>
+      <div class="alliance-buttons">
+        <button class="alliance-reject" onclick="window._resolveAllianceResponse(false)">❌ Reddet</button>
+        <button class="alliance-accept" onclick="window._resolveAllianceResponse(true)">✅ Kabul Et</button>
+      </div>
+    `;
+    modal.classList.add('show');
+    
+    window._resolveAllianceResponse = (accepted) => {
+      modal.classList.remove('show');
+      delete window._resolveAllianceResponse;
+      resolve(accepted);
+    };
+  });
+};
+
 async function playerAct(fn) {
   if (over || isBotTurn) return;
-  const r = fn(); addLog(r.msg);
+  const r = await fn();
+  addLog(r.msg);
   if (!r.ok) return;
   saveGameState();
   if (tut.active) {
@@ -1259,10 +1412,6 @@ async function botAllianceWithAnim(b, t) {
     addLog(r.msg); await sleep(appSettings.fastBots ? 600 : 1200);
   }
 }
-
-// ═══════════════════════════════════════════════════════════════
-// AI BATCH MOTORU — TÜM EXTREME BOTLAR TEK ÇAĞRIDA
-// ═══════════════════════════════════════════════════════════════
 
 function buildBotState(b) {
   const neighbors = [...adj[b]].map(t => ({
@@ -1701,7 +1850,8 @@ function updatePanel() {
   } else {
     addBtn(navy[p]===5 || adj[p].has(s) ? '⚔ Saldıramaz' : '⚔ Lv5 gerekli', null, true);
   }
-  if (adj[p].has(s)) addBtn('🤝 İttifak', () => playerAct(()=>toggleAlliance(playerId, selected)), false, 'green');
+  // YENİ: İttifak artık requestAlliance çağırıyor (kabul/red mekaniği)
+  if (adj[p].has(s)) addBtn('🤝 İttifak', () => playerAct(()=>requestAlliance(playerId, selected)), false, 'green');
   addBtn('⏭️ Geç', () => playerAct(()=>({ok:true, msg:'Tur geçildi'})), false, 'gray');
 }
 
@@ -2111,4 +2261,4 @@ window.addEventListener('load', () => {
 });
 </script>
 </body>
-                                              </html>
+    </html>
