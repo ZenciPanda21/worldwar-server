@@ -81,11 +81,10 @@
     if (hue >= 180 && hue <= 260) hue = (hue + 120) % 360;
     return 'hsl(' + hue + ', 75%, 55%)';
   }
-  function gridSrc() {
-    return (typeof gridBase !== 'undefined' && gridBase) ? gridBase : null;
-  }
   function currentSrc() {
-    return game ? game.grid : gridSrc();
+    if (game && game.grid) return game.grid;
+    if (room && room.base) return room.base;
+    return null;
   }
   function setupColors() {
     var n = (room && room.names) ? room.names.length : 0;
@@ -268,6 +267,7 @@
 
   /* ---------- LOBİ ---------- */
   function showLobby() {
+    gm.classList.remove('show');
     var isHost = socket && room.host === socket.id;
     var total = room.players.length + room.bots;
     var list = room.players.map(function (p) {
@@ -316,7 +316,7 @@
     }
   }
 
-  /* ---------- ÜLKE SEÇİMİ (çevrimdışıdaki gibi) ---------- */
+  /* ---------- ÜLKE SEÇİMİ ---------- */
   function actSetup(type) {
     if (!socket) return;
     socket.emit('setupAction', { type: type }, function (r) {
@@ -366,10 +366,8 @@
     if (!root) build();
     show();
 
-    if (room.state === 'lobby') {
-      gm.classList.remove('show');
-      return showLobby();
-    }
+    if (room.state === 'lobby') return showLobby();
+
     if (room.state === 'setup') {
       var ms = me().slot;
       ms = (ms === undefined) ? null : ms;
@@ -613,7 +611,7 @@
     });
   }
 
-  /* ---------- ÇİZİM VE KAMERA (çevrimdışıyla aynı) ---------- */
+  /* ---------- ÇİZİM VE KAMERA ---------- */
   function sizeCanvas() {
     dpr = window.devicePixelRatio || 1;
     cw = gm.clientWidth;
