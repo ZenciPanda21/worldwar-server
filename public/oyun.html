@@ -2546,23 +2546,11 @@ window.addEventListener('load', () => {
   var GEMINI_KEY = 'AQ.Ab8RN6L03-SGgCxLAzbIytUt2jnuY_PWLC7UbdSDZxcSxn913Q';
   var MODELS = ['gemini-2.0-flash', 'gemini-2.5-flash', 'gemini-1.5-flash'];
 
-  function applyCfg() {
-    if (typeof AI_CONFIG !== 'undefined' && AI_CONFIG) {
-      AI_CONFIG.apiKey = GEMINI_KEY;
-      AI_CONFIG.model = MODELS[0];
-      AI_CONFIG.enabled = true;
-    }
-  }
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', applyCfg);
-  else applyCfg();
-  setTimeout(applyCfg, 300);
-
-  async function callVertex(model, fullPrompt) {
+  async function tryCall(url, model, fullPrompt) {
     var controller = new AbortController();
     var timeout = setTimeout(function () { controller.abort(); }, 25000);
-    var url = 'https://aiplatform.googleapis.com/v1/publishers/google/models/' + model + ':generateContent';
     try {
-      var res = await fetch(url, {
+      var res = await fetch(url + '/v1beta/models/' + model + ':generateContent', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -2593,23 +2581,32 @@ window.addEventListener('load', () => {
     var botStates = extremeBots.map(function (b) { return buildBotState(b); });
     var fullPrompt = buildBatchSystemPrompt() + '\n\n' + buildBatchUserPrompt(botStates);
 
+    var hosts = [
+      'https://generativelanguage.googleapis.com',
+      'https://aiplatform.googleapis.com'
+    ];
+
     var lastErr = null;
-    for (var i = 0; i < MODELS.length; i++) {
-      try {
-        var data = await callVertex(MODELS[i], fullPrompt);
-        var cand = data.candidates && data.candidates[0];
-        var text = cand && cand.content && cand.content.parts
-          ? cand.content.parts.map(function (p) { return p.text || ''; }).join('')
-          : '';
-        var cleaned = String(text).replace(/```json|```/g, '').trim();
-        var moves = JSON.parse(cleaned);
-        console.log('🤖 AI hamleleri (' + MODELS[i] + '):', moves);
-        return moves;
-      } catch (e) {
-        lastErr = e;
-        console.warn('Model denemesi başarısız (' + MODELS[i] + '):', e.message);
-        // Sadece 404/model yoksa sıradaki modeli dene; 401/403 ise direkt çık
-        if (e.message && (e.message.indexOf('HTTP 401') === 0 || e.message.indexOf('HTTP 403') === 0)) break;
+    for (var h = 0; h < hosts.length; h++) {
+      for (var i = 0; i < MODELS.length; i++) {
+        try {
+          var data = await tryCall(hosts[h], MODELS[i], fullPrompt);
+          var cand = data.candidates && data.candidates[0];
+          var text = cand && cand.content && cand.content.parts
+            ? cand.content.parts.map(function (p) { return p.text || ''; }).join('')
+            : '';
+          var cleaned = String(text).replace(/```json|```/g, '').trim();
+          var moves = JSON.parse(cleaned);
+          console.log('🤖 AI (' + hosts[h] + ' / ' + MODELS[i] + '):', moves);
+          return moves;
+        } catch (e) {
+          lastErr = e;
+          console.warn('Deneme başarısız:', hosts[h], MODELS[i], e.message);
+          if (e.message && (e.message.indexOf('HTTP 401') === 0 || e.message.indexOf('HTTP 403') === 0)) {
+            // Anahtar bu yüzeyde geçersiz → diğer host'u dene
+            break;
+          }
+        }
       }
     }
 
@@ -2622,6 +2619,6 @@ window.addEventListener('load', () => {
     return null;
   };
 })();
-      </script>
+        </script>
 </body>
     </html>
