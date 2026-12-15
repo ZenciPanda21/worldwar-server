@@ -383,15 +383,24 @@ function makeCode() {
 }
 
 function publicRoom(r) {
-  return {
+  const out = {
     code: r.code,
     host: r.host,
     state: r.state,
     bots: r.bots,
     diff: r.diff,
-    players: r.players.map(p => ({ id: p.id, name: p.name })),
-    maxHumans: MAX_HUMANS
+    maxHumans: MAX_HUMANS,
+    names,
+    players: r.players.map(p => ({
+      id: p.id,
+      name: p.name,
+      slot: p.slot ?? null,
+      rerolls: p.rerolls ?? 0,
+      ready: !!p.ready
+    }))
   };
+  if (r.state === 'setup') out.base = Array.from(gridBase);
+  return out;
 }
 
 function broadcastRoom(code) {
