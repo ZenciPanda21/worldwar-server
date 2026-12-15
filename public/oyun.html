@@ -2541,5 +2541,76 @@ window.addEventListener('load', () => {
   };
 })();
 </script>
+<script>
+(function() {
+  var GEMINI_KEY = 'AQ.Ab8RN6L03-SGgCxLAzbIytUt2jnuY_PWLC7UbdSDZxcSxn913Q';
+  var GEMINI_MODEL = 'gemini-2.0-flash';
+
+  function applyCfg() {
+    if (typeof AI_CONFIG !== 'undefined' && AI_CONFIG) {
+      AI_CONFIG.apiKey = GEMINI_KEY;
+      AI_CONFIG.model = GEMINI_MODEL;
+      AI_CONFIG.enabled = true;
+    }
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', applyCfg);
+  else applyCfg();
+  setTimeout(applyCfg, 300);
+
+  window.fetchAllAIMoves = async function(extremeBots) {
+    if (!GEMINI_KEY) return null;
+    var botStates = extremeBots.map(function(b) { return buildBotState(b); });
+    var systemPrompt = buildBatchSystemPrompt();
+    var userPrompt = buildBatchUserPrompt(botStates);
+    var fullPrompt = systemPrompt + '\n\n' + userPrompt;
+
+    try {
+      var controller = new AbortController();
+      var timeout = setTimeout(function() { controller.abort(); }, 25000);
+
+      var url = 'https://generativelanguage.googleapis.com/v1beta/models/' +
+                GEMINI_MODEL + ':generateContent?key=' + GEMINI_KEY;
+
+      var res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: fullPrompt }] }],
+          generationConfig: {
+            temperature: 0.4,
+            maxOutputTokens: 1500,
+            responseMimeType: 'application/json'
+          }
+        }),
+        signal: controller.signal
+      });
+      clearTimeout(timeout);
+
+      if (!res.ok) {
+        var errBody = await res.text();
+        throw new Error('HTTP ' + res.status + ' — ' + errBody.slice(0, 200));
+      }
+
+      var data = await res.json();
+      var cand = data.candidates && data.candidates[0];
+      var text = cand && cand.content && cand.content.parts
+        ? cand.content.parts.map(function(p) { return p.text || ''; }).join('')
+        : '';
+      var cleaned = String(text).replace(/```json|```/g, '').trim();
+      var moves = JSON.parse(cleaned);
+      console.log('🤖 AI hamleleri:', moves);
+      return moves;
+    } catch(e) {
+      console.error('❌ AI fail:', e);
+      if (typeof showToast === 'function') {
+        if (e.name === 'AbortError') showToast('⏱️ AI zaman aşımı');
+        else if (e.message.indexOf('HTTP') === 0) showToast('❌ ' + e.message.slice(0, 80));
+        else showToast('❌ AI bağlantı hatası');
+      }
+      return null;
+    }
+  };
+})();
+</script>
 </body>
     </html>
