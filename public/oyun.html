@@ -2260,5 +2260,286 @@ window.addEventListener('load', () => {
   loop();
 });
 </script>
+<script>
+(function() {
+  window.ONLINE_MODE = false;
+  if (typeof window.WWMP_ONLINE === 'undefined') window.WWMP_ONLINE = false;
+  if (typeof window.WWMP_MY_TURN === 'undefined') window.WWMP_MY_TURN = false;
+
+  if (typeof AI_CONFIG !== 'undefined' && AI_CONFIG) {
+    AI_CONFIG.endpoint = localStorage.getItem('ww_ai_endpoint') || 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions';
+    AI_CONFIG.apiKey = localStorage.getItem('ww_ai_key') || '';
+    AI_CONFIG.model = 'gemini-2.0-flash';
+  }
+
+  var _attack = window.attack;
+  var _upgrade = window.upgrade;
+  var _breakAlliance = window.breakAlliance;
+  var _requestAlliance = window.requestAlliance;
+  var _endTurn = window.endTurn;
+  var _updatePanel = window.updatePanel;
+
+  window.attack = function(a, d, k) {
+    if (window.ONLINE_MODE) {
+      if (!window.WWMP_MY_TURN) return { ok:false, msg:'Sıra sende değil' };
+      if (window.WWMP_SEND) window.WWMP_SEND({ type:'attack', to:d, k:k });
+      return { ok:true, msg:'⚔️ Saldırı gönderildi', online:true };
+    }
+    return _attack(a, d, k);
+  };
+
+  window.upgrade = function(a) {
+    if (window.ONLINE_MODE) {
+      if (!window.WWMP_MY_TURN) return { ok:false, msg:'Sıra sende değil' };
+      if (window.WWMP_SEND) window.WWMP_SEND({ type:'upgrade' });
+      return { ok:true, msg:'⚓ Yükseltme gönderildi', online:true };
+    }
+    return _upgrade(a);
+  };
+
+  window.breakAlliance = function(a, t) {
+    if (window.ONLINE_MODE) {
+      if (!window.WWMP_MY_TURN) return { ok:false, msg:'Sıra sende değil' };
+      if (window.WWMP_SEND) window.WWMP_SEND({ type:'breakAlliance', to:t });
+      return { ok:true, msg:'💔 İttifak bozma gönderildi', online:true };
+    }
+    return _breakAlliance(a, t);
+  };
+
+  window.requestAlliance = async function(a, t) {
+    if (window.ONLINE_MODE) {
+      if (!window.WWMP_MY_TURN) return { ok:false, msg:'Sıra sende değil' };
+      if (window.WWMP_SEND) window.WWMP_SEND({ type:'alliance', to:t });
+      return { ok:true, msg:'🤝 İttifak teklifi gönderildi', online:true };
+    }
+    return await _requestAlliance(a, t);
+  };
+
+  window.playerAct = async function(fn) {
+    try { if (over || isBotTurn) return; } catch(e) { return; }
+    var r;
+    try { r = await fn(); } catch(e) { console.error(e); return; }
+    if (r && r.msg && typeof addLog === 'function') addLog(r.msg);
+    if (!r || !r.ok) return;
+    if (window.ONLINE_MODE || (r && r.online)) return;
+    try { saveGameState(); } catch(e) {}
+    try {
+      if (tut && tut.active) {
+        var wf = TUT_STEPS[tut.i] ? TUT_STEPS[tut.i].waitFor : null;
+        if (wf === 'attackClicked') { advanceTut(); return; }
+        if (wf === 'endTurnClicked') { advanceTut(); }
+      }
+    } catch(e) {}
+    await _endTurn();
+  };
+
+  window.endTurn = async function() {
+    if (window.ONLINE_MODE) return;
+    return await _endTurn();
+  };
+
+  window.updatePanel = function() {
+    if (window.ONLINE_MODE && !window.WWMP_MY_TURN) {
+      var panel = document.getElementById('panel');
+      if (!panel) return;
+      if (!selected || over || !counts) { panel.classList.remove('show'); return; }
+      panel.classList.add('show');
+      var s = selected, p = playerId;
+      var elName = document.getElementById('pName');
+      var elMeta = document.getElementById('pMeta');
+      var elBtns = document.getElementById('pBtns');
+      var elSw = document.getElementById('sliderWrap');
+      if (elName) elName.textContent = names[s] + (s===p ? ' (Senin ülken)' : '');
+      var rel;
+      if (s===p) rel='Senin'; else if (allied(p,s)) rel='Müttefik'; else if (adj[p].has(s)) rel='Komşu';
+      else if (coastCnt[s]>0) rel = navy[p]===5 ? 'Deniz hedefi' : 'Deniz (Lv5 gerekli)'; else rel='Erişilemez';
+      var extra = '';
+      if (s!==p && !allied(p,s) && counts[p]>0) {
+        var c = Math.round(winChance(p, s)*100);
+        extra = ' · Şans: <b style="color:' + (c>=50?'#2fa35b':'#d64545') + '">%' + c + '</b>';
+      }
+      if (elMeta) elMeta.innerHTML = 'Kare: <b>' + counts[s] + '</b> · ⚓' + navy[s] + '/5 · ' + rel + extra;
+      if (elBtns) elBtns.innerHTML = '<button class="game-btn gray" disabled>⏳ Sıra diğer oyuncuda...</button>';
+      if (elSw) elSw.style.display = 'none';
+      return;
+    }
+    return _updatePanel();
+  };
+
+  window.fetchAllAIMoves = async function(extremeBots) {
+    if (typeof AI_CONFIG === 'undefined' || !AI_CONFIG.enabled || !AI_CONFIG.endpoint) {
+      console.warn('AI devre dışı → fallback');
+      return null;
+    }
+    var botStates = extremeBots.map(function(b) { return buildBotState(b); });
+    var systemPrompt = buildBatchSystemPrompt();
+    var userPrompt = buildBatchUserPrompt(botStates);
+    try {
+      var controller = new AbortController();
+      var timeout = setTimeout(function() { controller.abort(); }, AI_CONFIG.timeoutMs || 25000);
+      var headers = { 'Content-Type': 'application/json' };
+      if (AI_CONFIG.apiKey) headers['Authorization'] = 'Bearer ' + AI_CONFIG.apiKey;
+      var res = await fetch(AI_CONFIG.endpoint, {
+        method: 'POST',
+        headers: headers,
+        body: JSON.stringify({
+          model: AI_CONFIG.model,
+          messages: [
+            { role: 'system', content: systemPrompt },
+            { role: 'user', content: userPrompt }
+          ],
+          temperature: 0.4,
+          max_tokens: AI_CONFIG.maxTokens || 1500
+        }),
+        signal: controller.signal
+      });
+      clearTimeout(timeout);
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      var data = await res.json();
+      var raw = (data.choices && data.choices[0] && data.choices[0].message) ? data.choices[0].message.content : '';
+      var cleaned = String(raw).replace(/```json|```/g, '').trim();
+      var moves = JSON.parse(cleaned);
+      console.log('🤖 AI hamleleri:', moves);
+      return moves;
+    } catch(e) {
+      console.error('❌ AI batch fail:', e);
+      if (typeof showToast === 'function') {
+        if (e.name === 'AbortError') showToast('⏱️ AI zaman aşımı');
+        else if (e.message && e.message.indexOf('HTTP') === 0) showToast('❌ AI: ' + e.message);
+        else showToast('❌ AI bağlantı hatası');
+      }
+      return null;
+    }
+  };
+
+  window.ooApplyOnlineState = function(state, mySlot) {
+    window.ONLINE_MODE = true;
+    window.WWMP_ONLINE = true;
+    if (state.names && state.names.length > M) {
+      names = state.names;
+      M = names.length - 1;
+    }
+    grid = new Int16Array(state.grid);
+    navy = new Int8Array(state.navy);
+    group = new Int32Array(state.group);
+    playerId = mySlot;
+    turn = state.turn || 1;
+    over = state.over || false;
+    isBotTurn = false;
+    baseCells = new Int32Array(M + 1);
+    for (var i = 0; i < grid.length; i++) if (grid[i]) baseCells[grid[i]]++;
+    recompute();
+    colors = [''];
+    for (var i2 = 1; i2 <= M; i2++) {
+      var hue = (i2 * 137.508) % 360;
+      if (hue >= 180 && hue <= 260) hue = (hue + 120) % 360;
+      colors.push('hsl(' + hue + ', 75%, 55%)');
+    }
+    if (mySlot > 0 && mySlot <= M) colors[mySlot] = '#ff0033';
+    if (state.players) {
+      Object.keys(state.players).forEach(function(k) {
+        var s = Number(k);
+        if (s === mySlot) return;
+        var p = state.players[k];
+        if (p.isBot) colors[s] = 'hsl(' + ((s * 137) % 360) + ', 75%, 55%)';
+        else colors[s] = 'hsl(' + ((s * 73) % 360) + ', 80%, 55%)';
+      });
+    }
+    isIsland = new Array(M + 1).fill(false);
+    for (var i3 = 1; i3 <= M; i3++) {
+      if (counts[i3] > 0 && landNbr[i3] && landNbr[i3].size === 0) isIsland[i3] = true;
+    }
+    if (!selected || counts[selected] === 0) selected = mySlot;
+    if (typeof centerOnCountry === 'function') centerOnCountry(mySlot);
+    updateHud();
+    window.updatePanel();
+    needDraw = true;
+  };
+
+  window.ooSetupPreview = function(mySlot) {
+    if (!gridBase) return;
+    window.ONLINE_MODE = true;
+    window.WWMP_ONLINE = true;
+    window.WWMP_MY_TURN = false;
+    grid = gridBase.slice();
+    playerId = mySlot;
+    turn = 0;
+    over = false;
+    isBotTurn = false;
+    baseCells = new Int32Array(M + 1);
+    for (var i = 0; i < grid.length; i++) if (grid[i]) baseCells[grid[i]]++;
+    recompute();
+    colors = [''];
+    for (var i2 = 1; i2 <= M; i2++) {
+      var hue = (i2 * 137.508) % 360;
+      if (hue >= 180 && hue <= 260) hue = (hue + 120) % 360;
+      colors.push('hsl(' + hue + ', 75%, 55%)');
+    }
+    if (mySlot > 0 && mySlot <= M) colors[mySlot] = '#ff0033';
+    isIsland = new Array(M + 1).fill(false);
+    for (var i3 = 1; i3 <= M; i3++) {
+      if (counts[i3] > 0 && landNbr[i3] && landNbr[i3].size === 0) isIsland[i3] = true;
+    }
+    selected = mySlot;
+    if (typeof centerOnCountry === 'function') centerOnCountry(mySlot);
+    updateHud();
+    window.updatePanel();
+    needDraw = true;
+  };
+
+  window.ooShowOnlineEnd = function(state, mySlot) {
+    var won = state.winner === mySlot;
+    var ec = document.getElementById('endCard');
+    if (!ec) return;
+    ec.className = 'card ' + (won ? 'win' : 'lose');
+    var eIcon = document.getElementById('endIcon');
+    var eTitle = document.getElementById('endTitle');
+    var eText = document.getElementById('endText');
+    var sTurn = document.getElementById('statTurn');
+    var sLand = document.getElementById('statLand');
+    var sBat = document.getElementById('statBattles');
+    if (eIcon) eIcon.textContent = won ? '🏆' : '💀';
+    if (eTitle) eTitle.textContent = won ? 'ZAFER!' : 'YENİLGİ';
+    var w = (state.winner != null && state.players && state.players[state.winner]) ? state.players[state.winner].name : '?';
+    if (eText) eText.textContent = won ? 'Tebrikler!' : w + ' kazandı.';
+    if (sTurn) sTurn.textContent = state.turn || 0;
+    if (sLand) sLand.textContent = counts[mySlot] || 0;
+    if (sBat) sBat.textContent = '?';
+    var sc = document.getElementById('setupCard');
+    var rc = document.getElementById('rerollCard');
+    if (sc) sc.style.display = 'none';
+    if (rc) rc.style.display = 'none';
+    ec.style.display = 'block';
+    var ov = document.getElementById('overlay');
+    if (ov) ov.classList.remove('hidden');
+  };
+
+  window.ooLeaveOnline = function() {
+    window.ONLINE_MODE = false;
+    window.WWMP_ONLINE = false;
+    window.WWMP_MY_TURN = false;
+    over = true;
+    var ov = document.getElementById('overlay');
+    var gu = document.getElementById('game-ui');
+    var mc = document.getElementById('menu-container');
+    if (ov) ov.classList.add('hidden');
+    if (gu) gu.classList.remove('show');
+    if (mc) mc.classList.remove('hidden');
+  };
+
+  window.ooHandleOnlineAlliance = function(fromName, fromCountry) {
+    return new Promise(function(resolve) {
+      var m = document.getElementById('alliance-modal');
+      var c = document.getElementById('alliance-card-content');
+      if (!m || !c) return resolve(false);
+      c.innerHTML = '<h3>🤝 İttifak Teklifi</h3><p><b>' + fromName + '</b> (' + fromCountry + ') sana ittifak teklif ediyor.</p><p>Kabul ediyor musun?</p><div class="alliance-buttons"><button class="alliance-reject" id="alm-rej">❌ Reddet</button><button class="alliance-accept" id="alm-acc">✅ Kabul Et</button></div>';
+      m.classList.add('show');
+      var done = function(v) { m.classList.remove('show'); resolve(v); };
+      document.getElementById('alm-rej').onclick = function() { done(false); };
+      document.getElementById('alm-acc').onclick = function() { done(true); };
+    });
+  };
+})();
+</script>
 </body>
     </html>
