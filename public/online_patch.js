@@ -2,23 +2,24 @@
   'use strict';
 
   var AI_KEY = 'AQ.Ab8RN6L03-SGgCxLAzbIytUt2jnuY_PWLC7UbdSDZxcSxn913Q';
-  var AI_MODELS = ['gemini-2.0-flash', 'gemini-2.5-flash', 'gemini-1.5-flash', 'gemini-2.0-flash-001'];
+  var AI_MODELS = ['gemini-2.0-flash', 'gemini-2.5-flash', 'gemini-1.5-flash'];
 
   window.WWMP_ONLINE = window.WWMP_ONLINE || false;
   window.WWMP_MY_TURN = window.WWMP_MY_TURN || false;
 
   function safeToast(m) {
     if (typeof showToast === 'function') showToast(m);
+    console.log('[WW]', m);
   }
 
-  /* 1) Çevrimdışı kaydetmeyi online'da engelle */
+  /* 1) Offline kaydetmeyi online'da engelle */
   var _origSave = saveGameState;
   saveGameState = function () {
     if (window.WWMP_ONLINE) return;
     return _origSave();
   };
 
-  /* 2) Online'da Pes Et -> odadan çık */
+  /* 2) Pes Et -> odadan çık */
   var _origEndGame = endGame;
   endGame = function (win, text) {
     if (window.WWMP_ONLINE) {
@@ -124,22 +125,20 @@
   /* 11) Online kurulum önizlemesi */
   window.ooSetupPreview = function (mySlot) {
     if (!gridBase) return;
+    console.log('🗺️ ooSetupPreview çağrıldı, mySlot:', mySlot);
     window.WWMP_ONLINE = true;
     window.WWMP_MY_TURN = false;
-
     grid = gridBase.slice();
     playerId = mySlot;
     turn = 0;
     over = false;
     isBotTurn = true;
-
     baseCells = new Int32Array(M + 1);
     landTotal = 0;
     for (var i = 0; i < grid.length; i++) {
       if (grid[i]) { baseCells[grid[i]]++; landTotal++; }
     }
     recompute();
-
     colors = [''];
     for (var c = 1; c <= M; c++) {
       var hue = ((c - 1) * 137.508) % 360;
@@ -147,17 +146,14 @@
       colors[c] = 'hsl(' + hue + ', 75%, 55%)';
     }
     if (mySlot > 0 && mySlot <= M) colors[mySlot] = '#ff0033';
-
     isIsland = new Array(M + 1).fill(false);
     for (var j = 1; j <= M; j++) {
       if (counts[j] > 0 && landNbr[j] && landNbr[j].size === 0) isIsland[j] = true;
     }
-
     selected = mySlot;
     if (typeof resize === 'function') resize();
     if (typeof centerOnCountry === 'function') centerOnCountry(mySlot);
     needDraw = true;
-
     var panel = document.getElementById('panel');
     if (panel) panel.classList.remove('show');
     var hud1 = document.getElementById('hud1');
@@ -166,83 +162,90 @@
     if (hud2) hud2.textContent = names[mySlot] || '';
   };
 
-  /* 12) Online oyun durumu */
+  /* 12) Online oyun durumu — LOGLU */
   window.ooApplyOnlineState = function (state, mySlot) {
-    window.WWMP_ONLINE = true;
-    window.WWMP_MY_TURN = (state.current === mySlot && !state.over);
-    window._onlinePlayersCount = state.players ? Object.keys(state.players).length : 1;
+    try {
+      console.log('🗺️ ooApplyOnlineState: turn', state.turn, 'mySlot', mySlot, 'current', state.current);
+      window.WWMP_ONLINE = true;
+      window.WWMP_MY_TURN = (state.current === mySlot && !state.over);
+      window._onlinePlayersCount = state.players ? Object.keys(state.players).length : 1;
 
-    var gameUI = document.getElementById('game-ui');
-    if (gameUI) gameUI.classList.add('show');
-    var mpx = document.getElementById('mpx');
-    if (mpx) mpx.style.display = 'none';
-    var ov = document.getElementById('overlay');
-    if (ov) ov.classList.add('hidden');
-    var cvEl = document.getElementById('cv');
-    if (cvEl) cvEl.style.pointerEvents = '';
+      var gameUI = document.getElementById('game-ui');
+      if (gameUI) gameUI.classList.add('show');
+      var mpx = document.getElementById('mpx');
+      if (mpx) mpx.style.display = 'none';
+      var ov = document.getElementById('overlay');
+      if (ov) ov.classList.add('hidden');
+      var cvEl = document.getElementById('cv');
+      if (cvEl) cvEl.style.pointerEvents = '';
 
-    if (state.names && state.names.length > M) {
-      names = state.names;
-      M = names.length - 1;
-    }
-    grid = new Int16Array(state.grid);
-    navy = new Int8Array(state.navy);
-    group = new Int32Array(state.group);
-    playerId = mySlot;
-    turn = state.turn || 1;
-    over = !!state.over;
-    isBotTurn = false;
-
-    baseCells = new Int32Array(M + 1);
-    landTotal = 0;
-    for (var i = 0; i < grid.length; i++) {
-      if (grid[i]) { baseCells[grid[i]]++; landTotal++; }
-    }
-    recompute();
-
-    colors = [''];
-    for (var c = 1; c <= M; c++) {
-      var hue = ((c - 1) * 137.508) % 360;
-      if (hue >= 180 && hue <= 260) hue = (hue + 120) % 360;
-      colors[c] = 'hsl(' + hue + ', 75%, 55%)';
-    }
-    if (mySlot > 0 && mySlot <= M) colors[mySlot] = '#ff0033';
-
-    if (state.players) {
-      var BOT_C = ['#00e5ff','#a200ff','#ffea00','#00ff66','#ff8c00','#ff00ff','#ffffff','#8b0000','#008080','#b8860b','#ff6b9d','#4a90e2','#7ed321','#ffb74d','#ba68c8'];
-      var bi = 0;
-      Object.keys(state.players).forEach(function (k) {
-        var s = Number(k);
-        if (s === mySlot) return;
-        if (state.players[k].isBot) {
-          colors[s] = BOT_C[bi % BOT_C.length];
-          bi++;
-        }
-      });
-    }
-
-    isIsland = new Array(M + 1).fill(false);
-    for (var j = 1; j <= M; j++) {
-      if (counts[j] > 0 && landNbr[j] && landNbr[j].size === 0) isIsland[j] = true;
-    }
-
-    if (!selected || counts[selected] === 0) selected = mySlot;
-
-    var curKey = turn + ':' + state.current + ':' + (over ? 'over' : 'on');
-    if (!window._onlineCentered || window._lastOnlineKey !== curKey) {
-      window._onlineCentered = true;
-      window._lastOnlineKey = curKey;
-      if (window.WWMP_MY_TURN) {
-        if (typeof centerOnCountry === 'function') centerOnCountry(mySlot);
-      } else if (state.current != null && appSettings && appSettings.camFollow) {
-        if (typeof centerOnCountry === 'function') centerOnCountry(state.current);
+      if (state.names && state.names.length > M) {
+        names = state.names;
+        M = names.length - 1;
       }
-    }
+      grid = new Int16Array(state.grid);
+      navy = new Int8Array(state.navy);
+      group = new Int32Array(state.group);
+      playerId = mySlot;
+      turn = state.turn || 1;
+      over = !!state.over;
+      isBotTurn = false;
 
-    if (typeof resize === 'function') resize();
-    updateHud();
-    updatePanel();
-    needDraw = true;
+      baseCells = new Int32Array(M + 1);
+      landTotal = 0;
+      for (var i = 0; i < grid.length; i++) {
+        if (grid[i]) { baseCells[grid[i]]++; landTotal++; }
+      }
+      recompute();
+
+      colors = [''];
+      for (var c = 1; c <= M; c++) {
+        var hue = ((c - 1) * 137.508) % 360;
+        if (hue >= 180 && hue <= 260) hue = (hue + 120) % 360;
+        colors[c] = 'hsl(' + hue + ', 75%, 55%)';
+      }
+      if (mySlot > 0 && mySlot <= M) colors[mySlot] = '#ff0033';
+
+      if (state.players) {
+        var BOT_C = ['#00e5ff','#a200ff','#ffea00','#00ff66','#ff8c00','#ff00ff','#ffffff','#8b0000','#008080','#b8860b','#ff6b9d','#4a90e2','#7ed321','#ffb74d','#ba68c8'];
+        var bi = 0;
+        Object.keys(state.players).forEach(function (k) {
+          var s = Number(k);
+          if (s === mySlot) return;
+          if (state.players[k].isBot) {
+            colors[s] = BOT_C[bi % BOT_C.length];
+            bi++;
+          }
+        });
+      }
+
+      isIsland = new Array(M + 1).fill(false);
+      for (var j = 1; j <= M; j++) {
+        if (counts[j] > 0 && landNbr[j] && landNbr[j].size === 0) isIsland[j] = true;
+      }
+
+      if (!selected || counts[selected] === 0) selected = mySlot;
+
+      var curKey = turn + ':' + state.current + ':' + (over ? 'over' : 'on');
+      if (!window._onlineCentered || window._lastOnlineKey !== curKey) {
+        window._onlineCentered = true;
+        window._lastOnlineKey = curKey;
+        if (window.WWMP_MY_TURN) {
+          if (typeof centerOnCountry === 'function') centerOnCountry(mySlot);
+        } else if (state.current != null && appSettings && appSettings.camFollow) {
+          if (typeof centerOnCountry === 'function') centerOnCountry(state.current);
+        }
+      }
+
+      if (typeof resize === 'function') resize();
+      updateHud();
+      updatePanel();
+      needDraw = true;
+      console.log('✅ ooApplyOnlineState tamamlandı');
+    } catch (e) {
+      console.error('❌ ooApplyOnlineState HATA:', e);
+      safeToast('❌ Online state hatası: ' + e.message.slice(0, 50));
+    }
   };
 
   /* 13) Online bitiş */
@@ -264,7 +267,6 @@
     if (sTurn) sTurn.textContent = state.turn || 0;
     if (sLand) sLand.textContent = counts[mySlot] || 0;
     if (sBat) sBat.textContent = '-';
-
     var sc = document.getElementById('setupCard');
     var rc = document.getElementById('rerollCard');
     if (sc) sc.style.display = 'none';
@@ -272,19 +274,10 @@
     ec.style.display = 'block';
     var ov = document.getElementById('overlay');
     if (ov) ov.classList.remove('hidden');
-
     var againBtn = document.getElementById('againBtn');
     if (againBtn) {
       againBtn.onclick = function () {
         if (window.WWMP && typeof window.WWMP.leave === 'function') window.WWMP.leave();
-        else {
-          var o = document.getElementById('overlay');
-          var g = document.getElementById('game-ui');
-          var m = document.getElementById('menu-container');
-          if (o) o.classList.add('hidden');
-          if (g) g.classList.remove('show');
-          if (m) m.classList.remove('hidden');
-        }
       };
     }
   };
@@ -308,7 +301,7 @@
     if (cvEl) cvEl.style.pointerEvents = '';
   };
 
-  /* 15) Gelen ittifak teklifi (online) */
+  /* 15) Gelen ittifak teklifi */
   window.ooHandleOnlineAlliance = function (fromName, fromCountry) {
     return new Promise(function (resolve) {
       var m = document.getElementById('alliance-modal');
@@ -323,18 +316,16 @@
         '<button class="alliance-accept" id="alm-acc">✅ Kabul Et</button>' +
         '</div>';
       m.classList.add('show');
-      var done = function (v) {
-        m.classList.remove('show');
-        resolve(v);
-      };
+      var done = function (v) { m.classList.remove('show'); resolve(v); };
       document.getElementById('alm-rej').onclick = function () { done(false); };
       document.getElementById('alm-acc').onclick = function () { done(true); };
     });
   };
 
-  /* 16) İmkansız Mod AI — Vertex AI Express + AI Studio fallback */
+  /* 16) İmkansız Mod AI — Gemini API (sadece generativelanguage) */
   window.fetchAllAIMoves = async function (extremeBots) {
     if (!extremeBots || !extremeBots.length) return null;
+
     var botStates = extremeBots.map(function (b) { return buildBotState(b); });
     var fullPrompt = buildBatchSystemPrompt() + '\n\n' + buildBatchUserPrompt(botStates);
 
@@ -342,9 +333,7 @@
       var cleaned = String(raw || '').replace(/```json|```/g, '').trim();
       try { return JSON.parse(cleaned); } catch (e) {}
       var m = cleaned.match(/\{[\s\S]*\}/);
-      if (m) {
-        try { return JSON.parse(m[0]); } catch (e) {}
-      }
+      if (m) { try { return JSON.parse(m[0]); } catch (e) {} }
       throw new Error('Geçersiz JSON');
     }
 
@@ -359,89 +348,57 @@
 
     var lastErr = null;
 
-    /* A) Vertex AI Express (/v1/publishers/google/models/...) */
     for (var i = 0; i < AI_MODELS.length; i++) {
       var model = AI_MODELS[i];
       try {
-        var vurl = 'https://aiplatform.googleapis.com/v1/publishers/google/models/' + model + ':generateContent?key=' + encodeURIComponent(AI_KEY);
+        var url = 'https://generativelanguage.googleapis.com/v1beta/models/' +
+                  model + ':generateContent?key=' + encodeURIComponent(AI_KEY);
         var ctrl = new AbortController();
         var timer = setTimeout(function () { ctrl.abort(); }, 25000);
-        var res = await fetch(vurl, {
+
+        var res = await fetch(url, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'x-goog-api-key': AI_KEY },
+          headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(payload),
           signal: ctrl.signal
         });
         clearTimeout(timer);
+
         var txt = await res.text();
         if (!res.ok) throw new Error('HTTP ' + res.status + ' — ' + txt.slice(0, 140));
+
         var data = JSON.parse(txt);
         var cand = data.candidates && data.candidates[0];
         var raw = cand && cand.content && cand.content.parts
           ? cand.content.parts.map(function (p) { return p.text || ''; }).join('')
           : '';
         var moves = parseMoves(raw);
-        console.log('🤖 AI Vertex (' + model + '):', moves);
+        console.log('🤖 AI (' + model + '):', moves);
         return moves;
       } catch (e) {
         lastErr = e;
-        console.warn('Vertex ' + model + ' fail:', e.message);
+        console.warn('AI ' + model + ' fail:', e.message);
         if (e.name === 'AbortError') break;
       }
     }
 
-    /* B) AI Studio (/v1beta/models/...) */
-    for (var j = 0; j < AI_MODELS.length; j++) {
-      var model2 = AI_MODELS[j];
-      try {
-        var gurl = 'https://generativelanguage.googleapis.com/v1beta/models/' + model2 + ':generateContent?key=' + encodeURIComponent(AI_KEY);
-        var ctrl2 = new AbortController();
-        var timer2 = setTimeout(function () { ctrl2.abort(); }, 25000);
-        var res2 = await fetch(gurl, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'x-goog-api-key': AI_KEY },
-          body: JSON.stringify(payload),
-          signal: ctrl2.signal
-        });
-        clearTimeout(timer2);
-        var txt2 = await res2.text();
-        if (!res2.ok) throw new Error('HTTP ' + res2.status + ' — ' + txt2.slice(0, 140));
-        var data2 = JSON.parse(txt2);
-        var cand2 = data2.candidates && data2.candidates[0];
-        var raw2 = cand2 && cand2.content && cand2.content.parts
-          ? cand2.content.parts.map(function (p) { return p.text || ''; }).join('')
-          : '';
-        var moves2 = parseMoves(raw2);
-        console.log('🤖 AI Studio (' + model2 + '):', moves2);
-        return moves2;
-      } catch (e2) {
-        lastErr = e2;
-        console.warn('Studio ' + model2 + ' fail:', e2.message);
-        if (e2.name === 'AbortError') break;
-      }
-    }
+    console.error('❌ AI fail:', lastErr);
+    safeToast('❌ AI: ' + (lastErr ? lastErr.message.slice(0, 60) : 'bilinmeyen'));
+    return null;
+  };
 
-    /* C) Sunucu proxy */
+  /* 17) AI anahtar testi (console'dan çağır: window.testAIKey()) */
+  window.testAIKey = async function () {
     try {
-      var pres = await fetch(location.origin + '/ai-proxy', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ model: AI_MODELS[0], payload: payload })
-      });
-      var ptxt = await pres.text();
-      if (!pres.ok) throw new Error('Proxy HTTP ' + pres.status);
-      var pdata = JSON.parse(ptxt);
-      var pcand = pdata.candidates && pdata.candidates[0];
-      var praw = pcand && pcand.content && pcand.content.parts
-        ? pcand.content.parts.map(function (p) { return p.text || ''; }).join('')
-        : '';
-      var pmoves = parseMoves(praw);
-      console.log('🤖 AI Proxy:', pmoves);
-      return pmoves;
-    } catch (ep) {
-      console.error('AI tamamen başarısız:', ep);
-      safeToast('❌ AI Hatası: ' + (lastErr ? lastErr.message.slice(0, 60) : ep.message.slice(0, 60)));
-      return null;
+      var r = await fetch('https://generativelanguage.googleapis.com/v1beta/models?key=' + encodeURIComponent(AI_KEY));
+      var txt = await r.text();
+      console.log('🔑 AI KEY TEST:', r.status, txt.slice(0, 200));
+      safeToast('AI Test: ' + r.status);
+    } catch (e) {
+      console.error('AI test fail:', e);
+      safeToast('AI Test: ' + e.message);
     }
   };
+
+  console.log('✅ online_patch.js yüklendi');
 })();
