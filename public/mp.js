@@ -16,7 +16,6 @@
 
   function toast(msg) {
     if (typeof window.showToast === 'function') window.showToast(msg);
-    console.log('[WW]', msg);
   }
   function esc(s) {
     return String(s).replace(/[&<>"]/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;' }[c]));
@@ -32,6 +31,23 @@
       navy: P.navy5 ? 5 : P.navy4 ? 4 : P.navy3 ? 3 : P.navy2 ? 2 : P.navy1 ? 1 : 0,
       extraRerolls: P.luck1 ? 1 : 0
     };
+  }
+
+  function showGameCanvas() {
+    var mc = document.getElementById('menu-container');
+    if (mc) mc.classList.add('hidden');
+    var gu = document.getElementById('game-ui');
+    if (gu) gu.classList.add('show');
+    var ov = document.getElementById('overlay');
+    if (ov) ov.classList.add('hidden');
+    ['setupCard', 'rerollCard', 'endCard'].forEach(id => {
+      var el = document.getElementById(id);
+      if (el) el.style.display = 'none';
+    });
+    var cvEl = document.getElementById('cv');
+    if (cvEl) cvEl.style.pointerEvents = '';
+    if (typeof resize === 'function') resize();
+    setTimeout(function() { if (typeof resize === 'function') resize(); window.needDraw = true; }, 150);
   }
 
   function loadIO() {
@@ -50,7 +66,7 @@
     if (connecting) return connecting;
     connecting = loadIO().then(io => new Promise((res, rej) => {
       socket = io(SERVER, { transports: ['websocket', 'polling'] });
-      socket.once('connect', () => { console.log('🟢 Socket bağlandı'); res(socket); });
+      socket.once('connect', () => res(socket));
       socket.once('connect_error', () => rej(new Error('Sunucuya ulasilamadi')));
       socket.on('roomUpdate', onRoomUpdate);
       socket.on('gameState', onGameState);
@@ -63,7 +79,6 @@
 
   window.WWMP_SEND = function(action) {
     if (!socket || !socket.connected) return toast('Bağlantı yok');
-    console.log('📤 Send:', action);
     socket.emit('action', action, r => {
       if (!r || !r.ok) toast((r && r.msg) || 'Hamle reddedildi');
     });
@@ -78,7 +93,6 @@
   }
 
   function onGameState(state) {
-    console.log('🎮 gameState GELDİ: turn', state.turn, 'current', state.current, 'over', state.over);
     game = state;
 
     if (socket) {
@@ -87,7 +101,6 @@
         if (state.players[k].socketId === socket.id) mySlot = Number(k);
       });
     }
-    console.log('🎮 mySlot:', mySlot);
 
     window.WWMP_ONLINE = true;
     window.WWMP_MY_TURN = (state.current === mySlot && !state.over);
@@ -95,20 +108,10 @@
     const mpx = document.getElementById('mpx');
     if (mpx) mpx.style.display = 'none';
 
-    const gameUI = document.getElementById('game-ui');
-    if (gameUI) gameUI.classList.add('show');
-
-    const overlay = document.getElementById('overlay');
-    if (overlay) overlay.classList.add('hidden');
-    ['setupCard', 'rerollCard', 'endCard'].forEach(id => {
-      const el = document.getElementById(id);
-      if (el) el.style.display = 'none';
-    });
+    showGameCanvas();
 
     if (typeof window.ooApplyOnlineState === 'function') {
       window.ooApplyOnlineState(state, mySlot);
-    } else {
-      console.error('❌ ooApplyOnlineState YOK! online_patch.js yüklenmedi mi?');
     }
 
     if (state.over) {
@@ -121,7 +124,6 @@
   }
 
   function onRoomUpdate(r) {
-    console.log('📥 roomUpdate: state =', r.state);
     room = r;
     if (r.state === 'lobby') {
       lastSetupSlot = null;
@@ -131,11 +133,7 @@
     } else if (r.state === 'playing') {
       const mpx = document.getElementById('mpx');
       if (mpx) mpx.style.display = 'none';
-      // Fallback: gameState gelene kadar boş ekran göstermek yerine gameUI aç
-      const gameUI = document.getElementById('game-ui');
-      if (gameUI) gameUI.classList.add('show');
-      const overlay = document.getElementById('overlay');
-      if (overlay) overlay.classList.add('hidden');
+      showGameCanvas();
     }
   }
 
@@ -169,12 +167,14 @@
     mpx.style.background = 'transparent';
     mpx.style.pointerEvents = 'none';
 
-    const gameUI = document.getElementById('game-ui');
+    var mc = document.getElementById('menu-container');
+    if (mc) mc.classList.add('hidden');
+    var gameUI = document.getElementById('game-ui');
     if (gameUI) gameUI.classList.add('show');
-    const overlay = document.getElementById('overlay');
+    var overlay = document.getElementById('overlay');
     if (overlay) overlay.classList.add('hidden');
     ['setupCard', 'rerollCard', 'endCard'].forEach(id => {
-      const el = document.getElementById(id);
+      var el = document.getElementById(id);
       if (el) el.style.display = 'none';
     });
 
@@ -190,8 +190,9 @@
     `;
     bindSetup(r);
 
-    const gameCanvas = document.getElementById('cv');
+    var gameCanvas = document.getElementById('cv');
     if (gameCanvas) gameCanvas.style.pointerEvents = 'none';
+    if (typeof resize === 'function') setTimeout(resize, 100);
   }
 
   function renderLobby(r) {
