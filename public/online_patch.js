@@ -3,23 +3,21 @@
 
   var AI_KEY = 'AQ.Ab8RN6L03-SGgCxLAzbIytUt2jnuY_PWLC7UbdSDZxcSxn913Q';
   var AI_MODELS = ['gemini-2.0-flash', 'gemini-2.5-flash', 'gemini-1.5-flash'];
+  var aiBroken = false;
 
   window.WWMP_ONLINE = window.WWMP_ONLINE || false;
   window.WWMP_MY_TURN = window.WWMP_MY_TURN || false;
 
   function safeToast(m) {
     if (typeof showToast === 'function') showToast(m);
-    console.log('[WW]', m);
   }
 
-  /* 1) Offline kaydetmeyi online'da engelle */
   var _origSave = saveGameState;
   saveGameState = function () {
     if (window.WWMP_ONLINE) return;
     return _origSave();
   };
 
-  /* 2) Pes Et -> odadan çık */
   var _origEndGame = endGame;
   endGame = function (win, text) {
     if (window.WWMP_ONLINE) {
@@ -29,7 +27,6 @@
     return _origEndGame(win, text);
   };
 
-  /* 3) maxAlly online uyum */
   var _origMaxAlly = maxAlly;
   maxAlly = function () {
     if (window.WWMP_ONLINE) {
@@ -39,7 +36,6 @@
     return _origMaxAlly();
   };
 
-  /* 4) Saldırı */
   var _origAttack = attack;
   attack = function (a, d, k) {
     if (window.WWMP_ONLINE) {
@@ -50,7 +46,6 @@
     return _origAttack(a, d, k);
   };
 
-  /* 5) Yükseltme */
   var _origUpgrade = upgrade;
   upgrade = function (a) {
     if (window.WWMP_ONLINE) {
@@ -61,7 +56,6 @@
     return _origUpgrade(a);
   };
 
-  /* 6) İttifakı boz */
   var _origBreak = breakAlliance;
   breakAlliance = function (a, t) {
     if (window.WWMP_ONLINE) {
@@ -72,7 +66,6 @@
     return _origBreak(a, t);
   };
 
-  /* 7) İttifak teklifi */
   var _origReqAlliance = requestAlliance;
   requestAlliance = async function (a, t) {
     if (window.WWMP_ONLINE) {
@@ -83,7 +76,6 @@
     return await _origReqAlliance(a, t);
   };
 
-  /* 8) playerAct */
   var _origPlayerAct = playerAct;
   playerAct = async function (fn) {
     if (window.WWMP_ONLINE) {
@@ -103,14 +95,12 @@
     return await _origPlayerAct(fn);
   };
 
-  /* 9) endTurn */
   var _origEndTurn = endTurn;
   endTurn = async function () {
     if (window.WWMP_ONLINE) return;
     return await _origEndTurn();
   };
 
-  /* 10) updatePanel */
   var _origUpdatePanel = updatePanel;
   updatePanel = function () {
     _origUpdatePanel();
@@ -122,12 +112,16 @@
     }
   };
 
-  /* 11) Online kurulum önizlemesi */
   window.ooSetupPreview = function (mySlot) {
     if (!gridBase) return;
-    console.log('🗺️ ooSetupPreview çağrıldı, mySlot:', mySlot);
     window.WWMP_ONLINE = true;
     window.WWMP_MY_TURN = false;
+
+    var mc = document.getElementById('menu-container');
+    if (mc) mc.classList.add('hidden');
+    var gu = document.getElementById('game-ui');
+    if (gu) gu.classList.add('show');
+
     grid = gridBase.slice();
     playerId = mySlot;
     turn = 0;
@@ -162,14 +156,14 @@
     if (hud2) hud2.textContent = names[mySlot] || '';
   };
 
-  /* 12) Online oyun durumu — LOGLU */
   window.ooApplyOnlineState = function (state, mySlot) {
     try {
-      console.log('🗺️ ooApplyOnlineState: turn', state.turn, 'mySlot', mySlot, 'current', state.current);
       window.WWMP_ONLINE = true;
       window.WWMP_MY_TURN = (state.current === mySlot && !state.over);
       window._onlinePlayersCount = state.players ? Object.keys(state.players).length : 1;
 
+      var mc = document.getElementById('menu-container');
+      if (mc) mc.classList.add('hidden');
       var gameUI = document.getElementById('game-ui');
       if (gameUI) gameUI.classList.add('show');
       var mpx = document.getElementById('mpx');
@@ -238,17 +232,21 @@
       }
 
       if (typeof resize === 'function') resize();
+      setTimeout(function() {
+        if (typeof resize === 'function') resize();
+        needDraw = true;
+        updateHud();
+        updatePanel();
+      }, 150);
+
       updateHud();
       updatePanel();
       needDraw = true;
-      console.log('✅ ooApplyOnlineState tamamlandı');
     } catch (e) {
-      console.error('❌ ooApplyOnlineState HATA:', e);
       safeToast('❌ Online state hatası: ' + e.message.slice(0, 50));
     }
   };
 
-  /* 13) Online bitiş */
   window.ooShowOnlineEnd = function (state, mySlot) {
     var won = state.winner === mySlot;
     var ec = document.getElementById('endCard');
@@ -282,7 +280,6 @@
     }
   };
 
-  /* 14) Online çıkış */
   window.ooLeaveOnline = function () {
     window.WWMP_ONLINE = false;
     window.WWMP_MY_TURN = false;
@@ -301,7 +298,6 @@
     if (cvEl) cvEl.style.pointerEvents = '';
   };
 
-  /* 15) Gelen ittifak teklifi */
   window.ooHandleOnlineAlliance = function (fromName, fromCountry) {
     return new Promise(function (resolve) {
       var m = document.getElementById('alliance-modal');
@@ -322,8 +318,8 @@
     });
   };
 
-  /* 16) İmkansız Mod AI — Gemini API (sadece generativelanguage) */
   window.fetchAllAIMoves = async function (extremeBots) {
+    if (aiBroken) return null;
     if (!extremeBots || !extremeBots.length) return null;
 
     var botStates = extremeBots.map(function (b) { return buildBotState(b); });
@@ -334,7 +330,7 @@
       try { return JSON.parse(cleaned); } catch (e) {}
       var m = cleaned.match(/\{[\s\S]*\}/);
       if (m) { try { return JSON.parse(m[0]); } catch (e) {} }
-      throw new Error('Geçersiz JSON');
+      return null;
     }
 
     var payload = {
@@ -346,16 +342,13 @@
       }
     };
 
-    var lastErr = null;
-
     for (var i = 0; i < AI_MODELS.length; i++) {
       var model = AI_MODELS[i];
       try {
         var url = 'https://generativelanguage.googleapis.com/v1beta/models/' +
                   model + ':generateContent?key=' + encodeURIComponent(AI_KEY);
         var ctrl = new AbortController();
-        var timer = setTimeout(function () { ctrl.abort(); }, 25000);
-
+        var timer = setTimeout(function () { ctrl.abort(); }, 20000);
         var res = await fetch(url, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -363,42 +356,26 @@
           signal: ctrl.signal
         });
         clearTimeout(timer);
-
         var txt = await res.text();
-        if (!res.ok) throw new Error('HTTP ' + res.status + ' — ' + txt.slice(0, 140));
-
+        if (!res.ok) {
+          if (res.status === 401 || res.status === 403) {
+            aiBroken = true;
+            safeToast('⚠️ AI anahtarı geçersiz (401). Yerel İmkansız bot devrede.');
+            return null;
+          }
+          throw new Error('HTTP ' + res.status);
+        }
         var data = JSON.parse(txt);
         var cand = data.candidates && data.candidates[0];
         var raw = cand && cand.content && cand.content.parts
           ? cand.content.parts.map(function (p) { return p.text || ''; }).join('')
           : '';
         var moves = parseMoves(raw);
-        console.log('🤖 AI (' + model + '):', moves);
-        return moves;
+        if (moves) return moves;
       } catch (e) {
-        lastErr = e;
-        console.warn('AI ' + model + ' fail:', e.message);
         if (e.name === 'AbortError') break;
       }
     }
-
-    console.error('❌ AI fail:', lastErr);
-    safeToast('❌ AI: ' + (lastErr ? lastErr.message.slice(0, 60) : 'bilinmeyen'));
     return null;
   };
-
-  /* 17) AI anahtar testi (console'dan çağır: window.testAIKey()) */
-  window.testAIKey = async function () {
-    try {
-      var r = await fetch('https://generativelanguage.googleapis.com/v1beta/models?key=' + encodeURIComponent(AI_KEY));
-      var txt = await r.text();
-      console.log('🔑 AI KEY TEST:', r.status, txt.slice(0, 200));
-      safeToast('AI Test: ' + r.status);
-    } catch (e) {
-      console.error('AI test fail:', e);
-      safeToast('AI Test: ' + e.message);
-    }
-  };
-
-  console.log('✅ online_patch.js yüklendi');
 })();
