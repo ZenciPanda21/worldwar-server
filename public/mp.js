@@ -16,7 +16,7 @@
 
   function toast(msg) {
     if (typeof window.showToast === 'function') window.showToast(msg);
-    else console.log('[WW]', msg);
+    console.log('[WW]', msg);
   }
   function esc(s) {
     return String(s).replace(/[&<>"]/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;' }[c]));
@@ -50,9 +50,8 @@
     if (connecting) return connecting;
     connecting = loadIO().then(io => new Promise((res, rej) => {
       socket = io(SERVER, { transports: ['websocket', 'polling'] });
-      socket.once('connect', () => res(socket));
+      socket.once('connect', () => { console.log('🟢 Socket bağlandı'); res(socket); });
       socket.once('connect_error', () => rej(new Error('Sunucuya ulasilamadi')));
-
       socket.on('roomUpdate', onRoomUpdate);
       socket.on('gameState', onGameState);
       socket.on('log', msg => { if (typeof window.addLog === 'function') window.addLog(msg); });
@@ -64,6 +63,7 @@
 
   window.WWMP_SEND = function(action) {
     if (!socket || !socket.connected) return toast('Bağlantı yok');
+    console.log('📤 Send:', action);
     socket.emit('action', action, r => {
       if (!r || !r.ok) toast((r && r.msg) || 'Hamle reddedildi');
     });
@@ -78,6 +78,7 @@
   }
 
   function onGameState(state) {
+    console.log('🎮 gameState GELDİ: turn', state.turn, 'current', state.current, 'over', state.over);
     game = state;
 
     if (socket) {
@@ -86,6 +87,7 @@
         if (state.players[k].socketId === socket.id) mySlot = Number(k);
       });
     }
+    console.log('🎮 mySlot:', mySlot);
 
     window.WWMP_ONLINE = true;
     window.WWMP_MY_TURN = (state.current === mySlot && !state.over);
@@ -105,6 +107,8 @@
 
     if (typeof window.ooApplyOnlineState === 'function') {
       window.ooApplyOnlineState(state, mySlot);
+    } else {
+      console.error('❌ ooApplyOnlineState YOK! online_patch.js yüklenmedi mi?');
     }
 
     if (state.over) {
@@ -117,6 +121,7 @@
   }
 
   function onRoomUpdate(r) {
+    console.log('📥 roomUpdate: state =', r.state);
     room = r;
     if (r.state === 'lobby') {
       lastSetupSlot = null;
@@ -126,6 +131,11 @@
     } else if (r.state === 'playing') {
       const mpx = document.getElementById('mpx');
       if (mpx) mpx.style.display = 'none';
+      // Fallback: gameState gelene kadar boş ekran göstermek yerine gameUI aç
+      const gameUI = document.getElementById('game-ui');
+      if (gameUI) gameUI.classList.add('show');
+      const overlay = document.getElementById('overlay');
+      if (overlay) overlay.classList.add('hidden');
     }
   }
 
