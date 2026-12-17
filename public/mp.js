@@ -119,6 +119,7 @@
   function onRoomUpdate(r) {
     room = r;
     if (r.state === 'lobby') {
+      lastSetupSlot = null;
       showLobbyModal(r);
     } else if (r.state === 'setup') {
       showSetupPreview(r);
@@ -134,7 +135,8 @@
       mpx = document.createElement('div');
       mpx.id = 'mpx';
       mpx.style.cssText = 'position:fixed;inset:0;z-index:5000;display:none;background:rgba(0,0,0,0.92);align-items:center;justify-content:center;padding:16px;overflow:auto;font-family:sans-serif;';
-      document.body.appendChild(mpx);
+      const parent = document.getElementById('rotate-wrapper') || document.body;
+      parent.appendChild(mpx);
     }
     return mpx;
   }
@@ -167,9 +169,6 @@
     });
 
     if (typeof window.ooSetupPreview === 'function' && lastSetupSlot !== me.slot) {
-      window.ooSetupPreview(me.slot);
-      lastSetupSlot = me.slot;
-    } else if (typeof window.ooSetupPreview === 'function' && !window.grid) {
       window.ooSetupPreview(me.slot);
       lastSetupSlot = me.slot;
     }
@@ -315,7 +314,7 @@
     document.getElementById('mp-close').onclick = () => { mpx.style.display = 'none'; };
   }
 
-  window.WWMP = { open: showMenu };
+  window.WWMP = { open: showMenu, leave: leave };
 
   function addButton() {
     if (document.getElementById('mm-online-btn')) return;
