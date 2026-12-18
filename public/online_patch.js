@@ -3,17 +3,17 @@
 
   // ═══════════════════════════════════════════════════════════════
   // AI SAĞLAYICI AYARI
-  // Öncelik 1: Gemini (AIzaSy... ile başlayan anahtar)
-  // Öncelik 2: Groq (gsk_... ile başlayan anahtar, ücretsiz yedek)
+  // 1) Pollinations.ai — API KEY GEREKMEZ, ücretsiz, sınırsız
+  // 2) Gemini (opsiyonel, AIzaSy... ile başlayan key varsa)
+  // 3) Groq (opsiyonel, gsk_... ile başlayan key varsa)
   // ═══════════════════════════════════════════════════════════════
-  var GEMINI_KEY = 'AQ.Ab8RN6L03-SGgCxLAzbIytUt2jnuY_PWLC7UbdSDZxcSxn913Q'; // mevcut anahtarın (401 veriyor, AI Studio'dan AIzaSy... alınca değiştir)
-  var GROQ_KEY   = ''; // https://console.groq.com/keys → ücretsiz, kredi kartı istemez
+  var GEMINI_KEY = '';   // AIzaSy... (boş bırakılırsa atlanır)
+  var GROQ_KEY   = '';   // gsk_... (boş bırakılırsa atlanır)
 
-  var GEMINI_MODELS = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-1.5-flash'];
+  var GEMINI_MODELS = ['gemini-2.5-flash', 'gemini-2.0-flash'];
   var GROQ_MODELS   = ['llama-3.3-70b-versatile', 'llama-3.1-8b-instant'];
 
   var aiBroken = false;
-  var activeProvider = null;
 
   window.WWMP_ONLINE = window.WWMP_ONLINE || false;
   window.WWMP_MY_TURN = window.WWMP_MY_TURN || false;
@@ -334,7 +334,7 @@
     });
   };
 
-  // ═══════════════ AI MOTORU (Gemini + Groq fallback) ═══════════════
+  // ═══════════════ AI MOTORU (Pollinations birincil) ═══════════════
 
   function parseMoves(raw) {
     var cleaned = String(raw || '').replace(/```json|```/g, '').trim();
@@ -344,7 +344,44 @@
     return null;
   }
 
+  // 1) Pollinations.ai — API key gerekmez, ücretsiz
+  async function callPollinations(prompt) {
+    var url = 'https://text.pollinations.ai/openai';
+    var payload = {
+      model: 'openai',
+      messages: [
+        { role: 'system', content: 'Sadece geçerli JSON döndür, başka hiçbir şey yazma.' },
+        { role: 'user', content: prompt }
+      ],
+      jsonMode: true,
+      private: true,
+      referrer: 'worldwar-mapgame'
+    };
+    var ctrl = new AbortController();
+    var timer = setTimeout(function () { ctrl.abort(); }, 25000);
+    var res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+      signal: ctrl.signal
+    });
+    clearTimeout(timer);
+    var txt = await res.text();
+    if (!res.ok) {
+      var err = new Error('Pollinations HTTP ' + res.status);
+      err.status = res.status;
+      throw err;
+    }
+    var data = JSON.parse(txt);
+    var raw = data.choices && data.choices[0] && data.choices[0].message
+      ? data.choices[0].message.content
+      : '';
+    return parseMoves(raw);
+  }
+
+  // 2) Gemini (opsiyonel)
   async function callGemini(model, prompt) {
+    if (!GEMINI_KEY || !GEMINI_KEY.startsWith('AIza')) throw new Error('Gemini key yok');
     var url = 'https://generativelanguage.googleapis.com/v1beta/models/' +
               model + ':generateContent?key=' + encodeURIComponent(GEMINI_KEY);
     var payload = {
@@ -378,12 +415,14 @@
     return parseMoves(raw);
   }
 
+  // 3) Groq (opsiyonel)
   async function callGroq(model, prompt) {
+    if (!GROQ_KEY) throw new Error('Groq key yok');
     var url = 'https://api.groq.com/openai/v1/chat/completions';
     var payload = {
       model: model,
       messages: [
-        { role: 'system', content: 'Sadece JSON döndür, başka hiçbir şey yazma.' },
+        { role: 'system', content: 'Sadece geçerli JSON döndür.' },
         { role: 'user', content: prompt }
       ],
       temperature: 0.4,
@@ -422,61 +461,46 @@
     var botStates = extremeBots.map(function (b) { return buildBotState(b); });
     var prompt = buildBatchSystemPrompt() + '\n\n' + buildBatchUserPrompt(botStates);
 
-    // 1) Gemini dene
-    for (var i = 0; i < GEMINI_MODELS.length; i++) {
-      try {
-        var moves = await callGemini(GEMINI_MODELS[i], prompt);
-        if (moves) {
-          activeProvider = 'gemini:' + GEMINI_MODELS[i];
-          console.log('🤖 AI (' + activeProvider + '):', moves);
-          return moves;
+    // 1) Pollinations (ana sağlayıcı, key gerekmez)
+    try {
+      var moves = await callPollinations(prompt);
+      if (moves) {
+        console.log('🤖 AI (Pollinations):', moves);
+        return moves;
+      }
+    } catch (e) {
+      console.warn('Pollinations fail:', e.message);
+    }
+
+    // 2) Gemini (opsiyonel)
+    if (GEMINI_KEY) {
+      for (var i = 0; i < GEMINI_MODELS.length; i++) {
+        try {
+          var m2 = await callGemini(GEMINI_MODELS[i], prompt);
+          if (m2) { console.log('🤖 AI (Gemini):', m2); return m2; }
+        } catch (e) {
+          if (e.name === 'AbortError') break;
         }
-      } catch (e) {
-        console.warn('Gemini ' + GEMINI_MODELS[i] + ' fail:', e.message);
-        if (e.status === 401 || e.status === 403) {
-          // Anahtar geçersiz → Gemini'yi tamamen bırak, Groq'a geç
-          break;
-        }
-        if (e.name === 'AbortError') break;
       }
     }
 
-    // 2) Groq dene
+    // 3) Groq (opsiyonel)
     if (GROQ_KEY) {
       for (var j = 0; j < GROQ_MODELS.length; j++) {
         try {
-          var moves2 = await callGroq(GROQ_MODELS[j], prompt);
-          if (moves2) {
-            activeProvider = 'groq:' + GROQ_MODELS[j];
-            console.log('🤖 AI (' + activeProvider + '):', moves2);
-            return moves2;
-          }
-        } catch (e2) {
-          console.warn('Groq ' + GROQ_MODELS[j] + ' fail:', e2.message);
-          if (e2.status === 401 || e2.status === 403) break;
-          if (e2.name === 'AbortError') break;
+          var m3 = await callGroq(GROQ_MODELS[j], prompt);
+          if (m3) { console.log('🤖 AI (Groq):', m3); return m3; }
+        } catch (e) {
+          if (e.name === 'AbortError') break;
         }
       }
     }
 
-    // 3) Hepsi başarısız → yerel bota düş
+    // 4) Hiçbiri çalışmadı → yerel bota düş
     aiBroken = true;
-    safeToast('⚠️ AI devre dışı. Yerel İmkansız bot oynuyor.');
+    safeToast('⚠️ AI servisine ulaşılamadı. Yerel İmkansız bot oynuyor.');
     return null;
   };
 
-  // Test için: window.testAI()
-  window.testAI = async function () {
-    var prompt = 'Merhaba, sadece {"ok":true} döndür.';
-    try {
-      var m = await callGemini(GEMINI_MODELS[0], prompt);
-      console.log('✅ Gemini OK:', m);
-      safeToast('✅ Gemini çalışıyor');
-    } catch (e) {
-      console.warn('❌ Gemini:', e.message);
-      safeToast('❌ Gemini: ' + e.message);
-    }
-  };
-
-  console.log('✅ online_patch.js yüklendi');
+  console.log('✅ online_patch.js yüklendi (Pollinations)');
 })();
