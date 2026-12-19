@@ -27,9 +27,13 @@
   function perks() {
     let P = {};
     try { P = JSON.parse(localStorage.getItem('hs_purchased_v4')) || {}; } catch(e) {}
+    let rb = 0;
+    for (let i = 1; i <= 5; i++) if (P['reroll' + i]) rb = i;
     return {
       navy: P.navy5 ? 5 : P.navy4 ? 4 : P.navy3 ? 3 : P.navy2 ? 2 : P.navy1 ? 1 : 0,
-      extraRerolls: P.luck1 ? 1 : 0
+      extraRerolls: (P.luck1 ? 1 : 0) + rb,
+      commando: !!P.commando, fortress: !!P.fortress, blitz: !!P.blitz,
+      medic: !!P.medic, cheat1: !!P.cheat1, god1: !!P.god1, vet1: !!P.vet1
     };
   }
 
@@ -178,17 +182,21 @@
       if (el) el.style.display = 'none';
     });
 
-    if (typeof window.ooSetupPreview === 'function' && lastSetupSlot !== me.slot) {
-      window.ooSetupPreview(me.slot);
-      lastSetupSlot = me.slot;
-    }
-
     mpx.innerHTML = `
       <div style="pointer-events:auto;position:absolute;bottom:20px;left:50%;transform:translateX(-50%);background:linear-gradient(180deg,#1c2a1e,#0d150e);border:3px solid #d4af37;border-radius:16px;padding:18px 22px;width:100%;max-width:420px;text-align:center;color:#fff;font-family:sans-serif;">
         ${renderSetup(r)}
       </div>
     `;
     bindSetup(r);
+    try {
+      if (typeof window.ooSetupPreview === 'function' && lastSetupSlot !== me.slot) {
+        window.ooSetupPreview(me.slot);
+        lastSetupSlot = me.slot;
+      }
+    } catch (e) {
+      console.error('ooSetupPreview hatası:', e);
+      toast('Harita hatası: ' + (e && e.message ? e.message.slice(0, 60) : ''));
+    }
 
     var gameCanvas = document.getElementById('cv');
     if (gameCanvas) gameCanvas.style.pointerEvents = 'none';
@@ -237,8 +245,12 @@
       });
       const startBtn = document.getElementById('mp-start');
       if (startBtn) startBtn.onclick = () => {
+        startBtn.disabled = true;
         socket.emit('startGame', res => {
-          if (!res || !res.ok) toast((res && res.msg) || 'Başlatılamadı');
+          if (!res || !res.ok) {
+            toast((res && res.msg) || 'Başlatılamadı');
+            startBtn.disabled = false;
+          }
         });
       };
     }
