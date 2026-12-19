@@ -14,6 +14,22 @@
   window.WWMP_ONLINE = false;
   window.WWMP_MY_TURN = false;
 
+  var dbgLines = [];
+  function dbg(msg) {
+    try {
+      dbgLines.push(new Date().toLocaleTimeString() + ' ' + msg);
+      if (dbgLines.length > 8) dbgLines.shift();
+      var b = document.getElementById('mp-dbg');
+      if (!b) {
+        b = document.createElement('div');
+        b.id = 'mp-dbg';
+        b.style.cssText = 'position:fixed;left:4px;bottom:4px;max-width:70vw;z-index:99999;background:rgba(0,0,0,0.8);color:#0f0;font:11px monospace;padding:4px 6px;border-radius:4px;pointer-events:none;white-space:pre-wrap;';
+        document.body.appendChild(b);
+      }
+      b.textContent = dbgLines.join('\n');
+    } catch (e) {}
+  }
+
   function toast(msg) {
     if (typeof window.showToast === 'function') window.showToast(msg);
   }
@@ -70,7 +86,9 @@
     if (connecting) return connecting;
     connecting = loadIO().then(io => new Promise((res, rej) => {
       socket = io(SERVER, { transports: ['websocket', 'polling'] });
-      socket.once('connect', () => res(socket));
+      dbg('socket açılıyor: ' + SERVER);
+      socket.once('connect', () => { dbg('bağlandı, id=' + socket.id); res(socket); });
+      socket.on('connect_error', e => { dbg('connect_error: ' + (e && e.message)); });
       socket.once('connect_error', () => rej(new Error('Sunucuya ulasilamadi')));
       socket.on('roomUpdate', onRoomUpdate);
       socket.on('gameState', onGameState);
@@ -129,6 +147,7 @@
 
   function onRoomUpdate(r) {
     room = r;
+    dbg('roomUpdate: state=' + r.state + ', oyuncu=' + r.players.length);
     if (r.state === 'lobby') {
       lastSetupSlot = null;
       showLobbyModal(r);
@@ -315,23 +334,28 @@
     </div>`;
 
     document.getElementById('mp-host').onclick = async () => {
+      dbg('Oda kur tıklandı');
       try {
         await connect();
         socket.emit('createRoom', { name: myName(), perks: perks() }, res => {
+          dbg('createRoom yanıtı: ' + JSON.stringify(res));
           if (!res || !res.ok) toast((res && res.msg) || 'Oda kurulamadı');
         });
-      } catch(e) { toast('Sunucuya bağlanılamadı'); }
+      } catch(e) { dbg('kurma hatası: ' + e.message); toast('Sunucuya bağlanılamadı'); }
     };
 
     document.getElementById('mp-join').onclick = async () => {
       const code = document.getElementById('mp-code').value.trim().toUpperCase();
+      dbg('Katıl tıklandı, kod=' + code + ' (' + code.length + ' hane)');
       if (code.length !== 6) return toast('6 haneli kod gir');
       try {
         await connect();
+        dbg('joinRoom gönderiliyor');
         socket.emit('joinRoom', { code, name: myName(), perks: perks() }, res => {
+          dbg('joinRoom yanıtı: ' + JSON.stringify(res));
           if (!res || !res.ok) toast((res && res.msg) || 'Katılınamadı');
         });
-      } catch(e) { toast('Sunucuya bağlanılamadı'); }
+      } catch(e) { dbg('katılma hatası: ' + e.message); toast('Sunucuya bağlanılamadı'); }
     };
 
     document.getElementById('mp-close').onclick = () => { mpx.style.display = 'none'; };
