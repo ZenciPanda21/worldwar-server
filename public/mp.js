@@ -182,8 +182,18 @@
   }
 
   function showSetupPreview(r) {
+    try {
+      showSetupPreviewInner(r);
+    } catch (e) {
+      dbg('KURULUM HATASI: ' + (e && e.message) + ' @ ' + (e && e.stack ? e.stack.split('\n')[1] : ''));
+      toast('Kurulum hatası: ' + (e && e.message ? e.message.slice(0, 60) : ''));
+    }
+  }
+
+  function showSetupPreviewInner(r) {
     const me = r.players.find(p => p.id === socket.id) || {};
-    if (me.slot == null) return;
+    dbg('setup: benim slot=' + me.slot + ', socket=' + (socket && socket.id) + ', oyuncular=' + JSON.stringify(r.players.map(p => p.id + ':' + p.slot)));
+    if (me.slot == null) { dbg('slot boş, kurulum çizilmedi'); return; }
 
     const mpx = ensureMpx();
     mpx.style.display = 'flex';
@@ -214,6 +224,7 @@
       }
     } catch (e) {
       console.error('ooSetupPreview hatası:', e);
+      dbg('HARITA HATASI: ' + (e && e.message) + ' @ ' + (e && e.stack ? e.stack.split('\n')[1] : ''));
       toast('Harita hatası: ' + (e && e.message ? e.message.slice(0, 60) : ''));
     }
 
