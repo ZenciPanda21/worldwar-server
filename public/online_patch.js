@@ -3,17 +3,14 @@
 
   // ═══════════════════════════════════════════════════════════════
   // AI SAĞLAYICI AYARI
-  // 1) Pollinations (sunucu /ai-proxy üzerinden) — API KEY GEREKMEZ
-  // 2) Gemini (opsiyonel, AIzaSy... ile başlayan key varsa)
-  // 3) Groq (opsiyonel, gsk_... ile başlayan key varsa)
+  // Vertex AI Express (AQ. anahtarı) + AI Studio yedeği + Pollinations
   // ═══════════════════════════════════════════════════════════════
-  var GEMINI_KEY = '';   // AIzaSy... (boş bırakılırsa atlanır)
-  var GROQ_KEY   = '';   // gsk_... (boş bırakılırsa atlanır)
+  var GEMINI_KEY = 'AQ.Ab8RN6JWs4FStT9gCdKAKzIzqzysWRbkE66x0h5bsyodEYemKw';
 
-  var GEMINI_MODELS = ['gemini-2.5-flash', 'gemini-2.0-flash'];
-  var GROQ_MODELS   = ['llama-3.3-70b-versatile', 'llama-3.1-8b-instant'];
+  var VERTEX_MODELS = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-1.5-flash'];
+  var STUDIO_MODELS = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-1.5-flash'];
 
-  var aiBroken = false;
+  var aiCooldownUntil = 0; // 401/rate-limit sonrası kısa süre bekle
 
   window.WWMP_ONLINE = window.WWMP_ONLINE || false;
   window.WWMP_MY_TURN = window.WWMP_MY_TURN || false;
@@ -344,13 +341,83 @@
     return null;
   }
 
-  // 1) Pollinations — sunucu /ai-proxy üzerinden (CORS/WebView engeli yok)
+  async function callVertex(model, prompt) {
+    var url = 'https://aiplatform.googleapis.com/v1/publishers/google/models/' +
+              model + ':generateContent';
+    var payload = {
+      contents: [{ role: 'user', parts: [{ text: prompt }] }],
+      generationConfig: {
+        temperature: 0.4,
+        maxOutputTokens: 1500,
+        responseMimeType: 'application/json'
+      }
+    };
+    var ctrl = new AbortController();
+    var timer = setTimeout(function () { ctrl.abort(); }, 25000);
+    var res = await fetch(url, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-goog-api-key': GEMINI_KEY
+      },
+      body: JSON.stringify(payload),
+      signal: ctrl.signal
+    });
+    clearTimeout(timer);
+    var txt = await res.text();
+    if (!res.ok) {
+      var err = new Error('Vertex HTTP ' + res.status + ' ' + txt.slice(0, 80));
+      err.status = res.status;
+      throw err;
+    }
+    var data = JSON.parse(txt);
+    var cand = data.candidates && data.candidates[0];
+    var raw = cand && cand.content && cand.content.parts
+      ? cand.content.parts.map(function (p) { return p.text || ''; }).join('')
+      : '';
+    return parseMoves(raw);
+  }
+
+  async function callStudio(model, prompt) {
+    var url = 'https://generativelanguage.googleapis.com/v1beta/models/' +
+              model + ':generateContent?key=' + encodeURIComponent(GEMINI_KEY);
+    var payload = {
+      contents: [{ role: 'user', parts: [{ text: prompt }] }],
+      generationConfig: {
+        temperature: 0.4,
+        maxOutputTokens: 1500,
+        responseMimeType: 'application/json'
+      }
+    };
+    var ctrl = new AbortController();
+    var timer = setTimeout(function () { ctrl.abort(); }, 25000);
+    var res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+      signal: ctrl.signal
+    });
+    clearTimeout(timer);
+    var txt = await res.text();
+    if (!res.ok) {
+      var err = new Error('Studio HTTP ' + res.status + ' ' + txt.slice(0, 80));
+      err.status = res.status;
+      throw err;
+    }
+    var data = JSON.parse(txt);
+    var cand = data.candidates && data.candidates[0];
+    var raw = cand && cand.content && cand.content.parts
+      ? cand.content.parts.map(function (p) { return p.text || ''; }).join('')
+      : '';
+    return parseMoves(raw);
+  }
+
   async function callPollinations(prompt) {
     var url = location.origin + '/ai-proxy';
     var payload = {
       model: 'openai',
       messages: [
-        { role: 'system', content: 'Sadece geçerli JSON döndür, başka hiçbir şey yazma.' },
+        { role: 'system', content: 'Sadece geçerli JSON döndür.' },
         { role: 'user', content: prompt }
       ],
       jsonMode: true,
@@ -378,128 +445,62 @@
     return parseMoves(raw);
   }
 
-  // 2) Gemini (opsiyonel)
-  async function callGemini(model, prompt) {
-    if (!GEMINI_KEY || !GEMINI_KEY.startsWith('AIza')) throw new Error('Gemini key yok');
-    var url = 'https://generativelanguage.googleapis.com/v1beta/models/' +
-              model + ':generateContent?key=' + encodeURIComponent(GEMINI_KEY);
-    var payload = {
-      contents: [{ role: 'user', parts: [{ text: prompt }] }],
-      generationConfig: {
-        temperature: 0.4,
-        maxOutputTokens: 1500,
-        responseMimeType: 'application/json'
-      }
-    };
-    var ctrl = new AbortController();
-    var timer = setTimeout(function () { ctrl.abort(); }, 20000);
-    var res = await fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-      signal: ctrl.signal
-    });
-    clearTimeout(timer);
-    var txt = await res.text();
-    if (!res.ok) {
-      var err = new Error('Gemini HTTP ' + res.status);
-      err.status = res.status;
-      throw err;
-    }
-    var data = JSON.parse(txt);
-    var cand = data.candidates && data.candidates[0];
-    var raw = cand && cand.content && cand.content.parts
-      ? cand.content.parts.map(function (p) { return p.text || ''; }).join('')
-      : '';
-    return parseMoves(raw);
-  }
-
-  // 3) Groq (opsiyonel)
-  async function callGroq(model, prompt) {
-    if (!GROQ_KEY) throw new Error('Groq key yok');
-    var url = 'https://api.groq.com/openai/v1/chat/completions';
-    var payload = {
-      model: model,
-      messages: [
-        { role: 'system', content: 'Sadece geçerli JSON döndür.' },
-        { role: 'user', content: prompt }
-      ],
-      temperature: 0.4,
-      max_tokens: 1500,
-      response_format: { type: 'json_object' }
-    };
-    var ctrl = new AbortController();
-    var timer = setTimeout(function () { ctrl.abort(); }, 20000);
-    var res = await fetch(url, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': 'Bearer ' + GROQ_KEY
-      },
-      body: JSON.stringify(payload),
-      signal: ctrl.signal
-    });
-    clearTimeout(timer);
-    var txt = await res.text();
-    if (!res.ok) {
-      var err = new Error('Groq HTTP ' + res.status);
-      err.status = res.status;
-      throw err;
-    }
-    var data = JSON.parse(txt);
-    var raw = data.choices && data.choices[0] && data.choices[0].message
-      ? data.choices[0].message.content
-      : '';
-    return parseMoves(raw);
-  }
-
   window.fetchAllAIMoves = async function (extremeBots) {
-    if (aiBroken) return null;
     if (!extremeBots || !extremeBots.length) return null;
+    if (Date.now() < aiCooldownUntil) return null;
 
     var botStates = extremeBots.map(function (b) { return buildBotState(b); });
     var prompt = buildBatchSystemPrompt() + '\n\n' + buildBatchUserPrompt(botStates);
 
-    // 1) Pollinations (sunucu proxy üzerinden, key gerekmez)
+    // 1) Vertex AI Express (AQ. anahtarı)
+    for (var i = 0; i < VERTEX_MODELS.length; i++) {
+      try {
+        var mv = await callVertex(VERTEX_MODELS[i], prompt);
+        if (mv) {
+          console.log('🤖 Vertex (' + VERTEX_MODELS[i] + '):', mv);
+          return mv;
+        }
+      } catch (e) {
+        console.warn('Vertex ' + VERTEX_MODELS[i] + ':', e.message);
+        if (e.name === 'AbortError') break;
+        if (e.status === 401 || e.status === 403) break;
+      }
+    }
+
+    // 2) AI Studio (AIzaSy... yedek)
+    for (var j = 0; j < STUDIO_MODELS.length; j++) {
+      try {
+        var ms = await callStudio(STUDIO_MODELS[j], prompt);
+        if (ms) {
+          console.log('🤖 Studio (' + STUDIO_MODELS[j] + '):', ms);
+          return ms;
+        }
+      } catch (e2) {
+        console.warn('Studio ' + STUDIO_MODELS[j] + ':', e2.message);
+        if (e2.name === 'AbortError') break;
+        if (e2.status === 401 || e2.status === 403) break;
+      }
+    }
+
+    // 3) Pollinations proxy yedek
     try {
-      var moves = await callPollinations(prompt);
-      if (moves) {
-        console.log('🤖 AI (Pollinations):', moves);
-        return moves;
+      var mp = await callPollinations(prompt);
+      if (mp) {
+        console.log('🤖 Pollinations:', mp);
+        return mp;
       }
-    } catch (e) {
-      console.warn('Pollinations fail:', e.message);
+    } catch (e3) {
+      console.warn('Pollinations:', e3.message);
     }
 
-    // 2) Gemini (opsiyonel)
-    if (GEMINI_KEY) {
-      for (var i = 0; i < GEMINI_MODELS.length; i++) {
-        try {
-          var m2 = await callGemini(GEMINI_MODELS[i], prompt);
-          if (m2) { console.log('🤖 AI (Gemini):', m2); return m2; }
-        } catch (e) {
-          if (e.name === 'AbortError') break;
-        }
-      }
+    // 4) Hiçbiri çalışmadı → 20 sn bekle, yerel bot oynasın
+    aiCooldownUntil = Date.now() + 20000;
+    if (!window._aiToastShown) {
+      window._aiToastShown = true;
+      safeToast('⚠️ AI şu an yanıt vermiyor, yerel bot devrede.');
     }
-
-    // 3) Groq (opsiyonel)
-    if (GROQ_KEY) {
-      for (var j = 0; j < GROQ_MODELS.length; j++) {
-        try {
-          var m3 = await callGroq(GROQ_MODELS[j], prompt);
-          if (m3) { console.log('🤖 AI (Groq):', m3); return m3; }
-        } catch (e) {
-          if (e.name === 'AbortError') break;
-        }
-      }
-    }
-
-    // 4) Hepsi başarısız → yerel bota düş
-    aiBroken = true;
-    safeToast('⚠️ AI servisine ulaşılamadı. Yerel İmkansız bot oynuyor.');
     return null;
   };
 
-  console.log('✅ online_patch.js yüklendi (Pollinations proxy)');
+  console.log('✅ online_patch.js yüklendi (Vertex + Studio + Pollinations)');
 })();
