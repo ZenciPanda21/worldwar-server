@@ -11,7 +11,8 @@ const MAX_BOTS = 10;
 const TURN_SECONDS = 60;
 const ALLIANCE_TIMEOUT = 20000;
 const W = 200, H = 70, LAT_N = 84, LAT_S = -58;
-const DEFAULT_AI_KEY = process.env.GEMINI_API_KEY || 'AQ.Ab8RN6L03-SGgCxLAzbIytUt2jnuY_PWLC7UbdSDZxcSxn913Q';
+const VERTEX_KEY = process.env.GEMINI_API_KEY || 'AQ.Ab8RN6JWs4FStT9gCdKAKzIzqzysWRbkE66x0h5bsyodEYemKw';
+const AI_MODELS = ['gemini-2.0-flash', 'gemini-2.5-flash', 'gemini-1.5-flash'];
 
 const LOADER = `
 <script>
@@ -451,7 +452,7 @@ function roundStart(code) {
   r.turnDeadline = Date.now() + TURN_SECONDS * 1000;
   clearTimeout(r.timer);
   r.timer = setTimeout(() => {
-    g.log.push(`⏱️ ${p.name} süresini doldurdu, sıra geçti`);
+    g.log.push('⏱️ ' + p.name + ' süresini doldurdu, sıra geçti');
     g.turnIdx++;
     broadcastGame(code);
     roundStart(code);
@@ -561,6 +562,62 @@ function sendFile(res, file, type) {
   });
 }
 
+async function tryAI(prompt, models) {
+  let lastStatus = 500;
+  let lastText = '{"error":"AI failed"}';
+
+  for (const model of models) {
+    // 1) Vertex AI Express
+    try {
+      const vUrl = 'https://aiplatform.googleapis.com/v1/publishers/google/models/' +
+        model + ':generateContent?key=' + encodeURIComponent(VERTEX_KEY);
+      const r = await fetch(vUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ role: 'user', parts: [{ text: prompt }] }],
+          generationConfig: {
+            temperature: 0.4,
+            maxOutputTokens: 1500,
+            responseMimeType: 'application/json'
+          }
+        })
+      });
+      const text = await r.text();
+      lastStatus = r.status;
+      lastText = text;
+      if (r.ok) return { status: 200, text };
+    } catch (e) {
+      lastText = JSON.stringify({ error: e.message });
+    }
+
+    // 2) AI Studio
+    try {
+      const sUrl = 'https://generativelanguage.googleapis.com/v1beta/models/' +
+        model + ':generateContent?key=' + encodeURIComponent(VERTEX_KEY);
+      const r = await fetch(sUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ role: 'user', parts: [{ text: prompt }] }],
+          generationConfig: {
+            temperature: 0.4,
+            maxOutputTokens: 1500,
+            responseMimeType: 'application/json'
+          }
+        })
+      });
+      const text = await r.text();
+      lastStatus = r.status;
+      lastText = text;
+      if (r.ok) return { status: 200, text };
+    } catch (e) {
+      lastText = JSON.stringify({ error: e.message });
+    }
+  }
+  return { status: lastStatus, text: lastText };
+}
+
 const server = http.createServer((req, res) => {
   const url = req.url.split('?')[0];
 
@@ -570,26 +627,31 @@ const server = http.createServer((req, res) => {
   }
 
   if (url === '/ai-proxy' && req.method === 'POST') {
-  let body = '';
-  req.on('data', c => body += c);
-  req.on('end', async () => {
-    try {
-      const r = await fetch('https://text.pollinations.ai/openai', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: body
-      });
-      const text = await r.text();
-      res.writeHead(r.status, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' });
-      res.end(text);
-    } catch(e) {
-      res.writeHead(500, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' });
-      res.end(JSON.stringify({ error: e.message }));
-    }
-  });
-  return;
+    let body = '';
+    req.on('data', c => body += c);
+    req.on('end', async () => {
+      try {
+        const data = JSON.parse(body || '{}');
+        const models = data.models && Array.isArray(data.models) && data.models.length
+          ? data.models
+          : AI_MODELS;
+        const prompt = data.prompt || '';
+        const result = await tryAI(prompt, models);
+        res.writeHead(result.status, {
+          'Content-Type': 'application/json',
+          'Access-Control-Allow-Origin': '*'
+        });
+        res.end(result.text);
+      } catch (e) {
+        res.writeHead(500, {
+          'Content-Type': 'application/json',
+          'Access-Control-Allow-Origin': '*'
+        });
+        res.end(JSON.stringify({ error: e.message }));
+      }
+    });
+    return;
   }
-  
 
   if (url === '/' || url === '/oyun.html') {
     return fs.readFile(path.join(__dirname, 'public', 'oyun.html'), 'utf8', (err, html) => {
@@ -597,7 +659,9 @@ const server = http.createServer((req, res) => {
         res.writeHead(500, { 'Content-Type': 'text/plain; charset=utf-8' });
         return res.end('Oyun dosyasi bulunamadi');
       }
-      const page = html.includes('</body>') ? html.replace('</body>', () => LOADER + '</body>') : html + LOADER;
+      const page = html.includes('</body>')
+        ? html.replace('</body>', () => LOADER + '</body>')
+        : html + LOADER;
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' });
       res.end(page);
     });
