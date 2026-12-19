@@ -284,11 +284,129 @@ function botDecideAlliance(g, targetSlot, proposerSlot) {
   return Math.random() < chance;
 }
 
+function extremeBotTurnServer(g, slot) {
+  const my = g.counts[slot];
+  if (my <= 0) return;
+
+  function canAlly(t) {
+    if (t === slot) return false;
+    if (allied(g, slot, t)) return false;
+    if (g.group[t] !== 0) return false;
+    if (!g.adj[slot].has(t)) return false;
+    const grp = g.group[slot] || 0;
+    const size = grp ? members(g, grp) : 1;
+    if (size + 1 > maxAlly(g)) return false;
+    return true;
+  }
+
+  if (g.turn <= 3) {
+    const botN = [...g.adj[slot]].filter(t => g.players[t] && g.players[t].isBot && g.counts[t] > 0 && canAlly(t));
+    if (botN.length) {
+      botN.sort((x, y) => g.counts[y] - g.counts[x]);
+      const r = doAllianceCreate(g, slot, botN[0]);
+      if (r.ok) { g.log.push(r.msg); return; }
+    }
+  }
+
+  const hostiles = [...g.adj[slot]].filter(t => g.counts[t] > 0 && !allied(g, slot, t));
+  let maxThreat = 0;
+  hostiles.forEach(t => { if (g.counts[t] > maxThreat) maxThreat = g.counts[t]; });
+  if (maxThreat > my * 1.4) {
+    const botA = hostiles.filter(t => g.players[t] && g.players[t].isBot && canAlly(t));
+    if (botA.length) {
+      botA.sort((x, y) => g.counts[y] - g.counts[x]);
+      const r = doAllianceCreate(g, slot, botA[0]);
+      if (r.ok) { g.log.push(r.msg); return; }
+    }
+  }
+
+  function evalTarget(t) {
+    if (t === slot || g.counts[t] <= 0) return null;
+    if (allied(g, slot, t)) return null;
+    const sea = !g.adj[slot].has(t);
+    if (sea) {
+      if (g.navy[slot] !== 5) return null;
+      if (g.coast[t] === 0) return null;
+    }
+    const chance = winChance(g, slot, t);
+    if (chance <= 0.5) return null;
+    const enemy = g.counts[t];
+    const commitAbs = Math.min(enemy, my);
+    if (commitAbs <= 0) return null;
+    let frac = commitAbs / my;
+    if (maxThreat > my * 1.4) frac *= 0.85;
+    frac = Math.max(0.1, Math.min(1.0, frac));
+    const ev = (2 * chance - 1) * commitAbs;
+    const isPlayer = g.players[t] && !g.players[t].isBot;
+    const score = ev * (isPlayer ? 1.15 : 1);
+    return { target: t, chance, ev, score, frac };
+  }
+
+  let cands = [];
+  for (const t of g.adj[slot]) {
+    if (g.counts[t] > 0 && !allied(g, slot, t)) {
+      const e = evalTarget(t);
+      if (e) cands.push(e);
+    }
+  }
+  if (g.navy[slot] === 5) {
+    for (let i = 1; i <= M; i++) {
+      if (g.counts[i] > 0 && g.coast[i] > 0 && i !== slot && !g.adj[slot].has(i) && !allied(g, slot, i)) {
+        const e = evalTarget(i);
+        if (e) cands.push(e);
+      }
+    }
+  }
+  cands.sort((a, b) => b.score - a.score);
+  const best = cands[0] || null;
+  const canUp = canUpgrade(g, slot);
+
+  if (canUp && (!best || best.ev < my * 0.12 || g.turn <= 2)) {
+    const r = doUpgrade(g, slot);
+    if (r.ok) g.log.push(r.msg);
+    return;
+  }
+
+  if (best) {
+    const k = Math.max(1, Math.floor(my * best.frac));
+    const r = doAttack(g, slot, best.target, k);
+    if (r.ok) g.log.push(r.msg);
+    return;
+  }
+
+  if (canUp) {
+    const r = doUpgrade(g, slot);
+    if (r.ok) g.log.push(r.msg);
+    return;
+  }
+
+  if (g.navy[slot] === 5) {
+    const seaT = [];
+    for (let i = 1; i <= M; i++) {
+      if (g.counts[i] > 0 && g.coast[i] > 0 && i !== slot && !g.adj[slot].has(i) && !allied(g, slot, i)) seaT.push(i);
+    }
+    if (seaT.length) {
+      seaT.sort((x, y) => g.counts[x] - g.counts[y]);
+      const r = doAttack(g, slot, seaT[0], Math.max(1, Math.floor(my * 0.5)));
+      if (r.ok) g.log.push(r.msg);
+      return;
+    }
+  }
+
+  const lastA = hostiles.filter(t => g.players[t] && g.players[t].isBot && canAlly(t));
+  if (lastA.length) {
+    lastA.sort((x, y) => g.counts[y] - g.counts[x]);
+    const r = doAllianceCreate(g, slot, lastA[0]);
+    if (r.ok) { g.log.push(r.msg); return; }
+  }
+}
+
 function botTurn(g, slot) {
   const d = g.players[slot].diff;
   const mine = g.counts[slot];
   if (mine === 0) return;
-  const hard = d === 'hard' || d === 'extreme', med = d === 'medium';
+  if (d === 'extreme') { extremeBotTurnServer(g, slot); return; }
+  const hard = d === 'hard', med = d === 'medium';
 
   if (canUpgrade(g, slot) && Math.random() < (hard ? 0.9 : med ? 0.6 : 0.3)) {
     const r = doUpgrade(g, slot);
@@ -560,161 +678,12 @@ function sendFile(res, file, type) {
   });
 }
 
-/* ═══════════ ÜCRETSİZ AI SAĞLAYICILARI ═══════════ */
-
-function extractTextFromAny(raw) {
-  if (!raw) return '';
-  const s = String(raw).trim();
-  // OpenAI formatıysa içeriği al
-  try {
-    const j = JSON.parse(s);
-    if (j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content) {
-      return j.choices[0].message.content;
-    }
-    if (j.candidates && j.candidates[0]) {
-      const p = j.candidates[0].content && j.candidates[0].content.parts;
-      if (p && p[0] && p[0].text) return p[0].text;
-    }
-  } catch (e) {}
-  return s;
-}
-
-async function askHackClub(prompt) {
-  const res = await fetch('https://ai.hackclub.com/chat/completions', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'User-Agent': 'WorldWarMapGame/1.0' },
-    body: JSON.stringify({
-      messages: [
-        { role: 'system', content: 'Sadece geçerli JSON döndür. Başka hiçbir açıklama yazma.' },
-        { role: 'user', content: prompt }
-      ],
-      temperature: 0.4,
-      max_tokens: 1500
-    })
-  });
-  const txt = await res.text();
-  if (!res.ok) throw new Error('HackClub HTTP ' + res.status + ' ' + txt.slice(0, 80));
-  return extractTextFromAny(txt);
-}
-
-async function askPollinationsGet(prompt) {
-  const full = prompt + '\n\nSADECE geçerli JSON döndür. Açıklama yapma.';
-  const url = 'https://text.pollinations.ai/' + encodeURIComponent(full) +
-    '?model=openai-fast&seed=' + Math.floor(Math.random() * 999999);
-  const res = await fetch(url, {
-    headers: { 'User-Agent': 'WorldWarMapGame/1.0', 'Accept': 'text/plain' }
-  });
-  const txt = await res.text();
-  if (!res.ok) throw new Error('PollinationsGET HTTP ' + res.status + ' ' + txt.slice(0, 80));
-  return extractTextFromAny(txt);
-}
-
-async function askPollinationsPost(prompt) {
-  const res = await fetch('https://text.pollinations.ai/openai', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'User-Agent': 'WorldWarMapGame/1.0' },
-    body: JSON.stringify({
-      model: 'openai-fast',
-      messages: [
-        { role: 'system', content: 'Sadece geçerli JSON döndür.' },
-        { role: 'user', content: prompt }
-      ],
-      temperature: 0.4,
-      private: true,
-      referrer: 'worldwar-mapgame'
-    })
-  });
-  const txt = await res.text();
-  if (!res.ok) throw new Error('PollinationsPOST HTTP ' + res.status + ' ' + txt.slice(0, 80));
-  return extractTextFromAny(txt);
-}
-
-async function askGeminiIfKey(prompt) {
-  const key = process.env.GEMINI_API_KEY || '';
-  if (!key || !key.startsWith('AIza')) throw new Error('Gemini key yok');
-  const url = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=' + encodeURIComponent(key);
-  const res = await fetch(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      contents: [{ role: 'user', parts: [{ text: prompt }] }],
-      generationConfig: { temperature: 0.4, maxOutputTokens: 1500, responseMimeType: 'application/json' }
-    })
-  });
-  const txt = await res.text();
-  if (!res.ok) throw new Error('Gemini HTTP ' + res.status + ' ' + txt.slice(0, 80));
-  return extractTextFromAny(txt);
-}
-
-async function askAnyAI(prompt) {
-  const errors = [];
-  const providers = [
-    ['hackclub', askHackClub],
-    ['pollinations-get', askPollinationsGet],
-    ['pollinations-post', askPollinationsPost],
-    ['gemini', askGeminiIfKey]
-  ];
-  for (const [name, fn] of providers) {
-    try {
-      const text = await fn(prompt);
-      if (text && text.trim().length > 2) {
-        return { ok: true, provider: name, text: text.trim() };
-      }
-    } catch (e) {
-      errors.push(name + ': ' + e.message);
-    }
-  }
-  return { ok: false, errors };
-}
-
 const server = http.createServer((req, res) => {
   const url = req.url.split('?')[0];
 
   if (url === '/health') {
     res.writeHead(200, { 'Content-Type': 'text/plain', 'Access-Control-Allow-Origin': '*' });
     return res.end('ok');
-  }
-
-  if (url === '/ai-test') {
-    askAnyAI('Sadece şu JSON\'u döndür: {"ok":true}')
-      .then(r => {
-        res.writeHead(200, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' });
-        res.end(JSON.stringify(r));
-      })
-      .catch(e => {
-        res.writeHead(500, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' });
-        res.end(JSON.stringify({ ok: false, error: e.message }));
-      });
-    return;
-  }
-
-  if (url === '/ai-proxy' && req.method === 'POST') {
-    let body = '';
-    req.on('data', c => body += c);
-    req.on('end', async () => {
-      try {
-        const data = JSON.parse(body || '{}');
-        const prompt = data.prompt || '';
-        const result = await askAnyAI(prompt);
-        if (result.ok) {
-          const wrapped = {
-            candidates: [{
-              content: { parts: [{ text: result.text }] }
-            }],
-            provider: result.provider
-          };
-          res.writeHead(200, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' });
-          res.end(JSON.stringify(wrapped));
-        } else {
-          res.writeHead(502, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' });
-          res.end(JSON.stringify({ error: 'Tüm AI sağlayıcıları başarısız', details: result.errors }));
-        }
-      } catch (e) {
-        res.writeHead(500, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' });
-        res.end(JSON.stringify({ error: e.message }));
-      }
-    });
-    return;
   }
 
   if (url === '/' || url === '/oyun.html') {
