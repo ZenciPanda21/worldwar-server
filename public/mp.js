@@ -14,20 +14,9 @@
   window.WWMP_ONLINE = false;
   window.WWMP_MY_TURN = false;
 
-  var dbgLines = [];
+  // Tanılama: ekrana yazılmaz, sadece konsola gider
   function dbg(msg) {
-    try {
-      dbgLines.push(new Date().toLocaleTimeString() + ' ' + msg);
-      if (dbgLines.length > 8) dbgLines.shift();
-      var b = document.getElementById('mp-dbg');
-      if (!b) {
-        b = document.createElement('div');
-        b.id = 'mp-dbg';
-        b.style.cssText = 'position:fixed;left:4px;bottom:4px;max-width:70vw;z-index:99999;background:rgba(0,0,0,0.8);color:#0f0;font:11px monospace;padding:4px 6px;border-radius:4px;pointer-events:none;white-space:pre-wrap;';
-        document.body.appendChild(b);
-      }
-      b.textContent = dbgLines.join('\n');
-    } catch (e) {}
+    try { console.log('[mp] ' + msg); } catch (e) {}
   }
 
   function toast(msg) {
