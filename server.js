@@ -589,7 +589,7 @@ const server = http.createServer((req, res) => {
   });
   return;
   }
-  }
+  
 
   if (url === '/' || url === '/oyun.html') {
     return fs.readFile(path.join(__dirname, 'public', 'oyun.html'), 'utf8', (err, html) => {
