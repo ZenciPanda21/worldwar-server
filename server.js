@@ -11,8 +11,6 @@ const MAX_BOTS = 10;
 const TURN_SECONDS = 60;
 const ALLIANCE_TIMEOUT = 20000;
 const W = 200, H = 70, LAT_N = 84, LAT_S = -58;
-const VERTEX_KEY = process.env.GEMINI_API_KEY || 'AQ.Ab8RN6JWs4FStT9gCdKAKzIzqzysWRbkE66x0h5bsyodEYemKw';
-const AI_MODELS = ['gemini-2.0-flash', 'gemini-2.5-flash', 'gemini-1.5-flash'];
 
 const LOADER = `
 <script>
@@ -562,60 +560,111 @@ function sendFile(res, file, type) {
   });
 }
 
-async function tryAI(prompt, models) {
-  let lastStatus = 500;
-  let lastText = '{"error":"AI failed"}';
+/* ═══════════ ÜCRETSİZ AI SAĞLAYICILARI ═══════════ */
 
-  for (const model of models) {
-    // 1) Vertex AI Express
-    try {
-      const vUrl = 'https://aiplatform.googleapis.com/v1/publishers/google/models/' +
-        model + ':generateContent?key=' + encodeURIComponent(VERTEX_KEY);
-      const r = await fetch(vUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [{ role: 'user', parts: [{ text: prompt }] }],
-          generationConfig: {
-            temperature: 0.4,
-            maxOutputTokens: 1500,
-            responseMimeType: 'application/json'
-          }
-        })
-      });
-      const text = await r.text();
-      lastStatus = r.status;
-      lastText = text;
-      if (r.ok) return { status: 200, text };
-    } catch (e) {
-      lastText = JSON.stringify({ error: e.message });
+function extractTextFromAny(raw) {
+  if (!raw) return '';
+  const s = String(raw).trim();
+  // OpenAI formatıysa içeriği al
+  try {
+    const j = JSON.parse(s);
+    if (j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content) {
+      return j.choices[0].message.content;
     }
+    if (j.candidates && j.candidates[0]) {
+      const p = j.candidates[0].content && j.candidates[0].content.parts;
+      if (p && p[0] && p[0].text) return p[0].text;
+    }
+  } catch (e) {}
+  return s;
+}
 
-    // 2) AI Studio
+async function askHackClub(prompt) {
+  const res = await fetch('https://ai.hackclub.com/chat/completions', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'User-Agent': 'WorldWarMapGame/1.0' },
+    body: JSON.stringify({
+      messages: [
+        { role: 'system', content: 'Sadece geçerli JSON döndür. Başka hiçbir açıklama yazma.' },
+        { role: 'user', content: prompt }
+      ],
+      temperature: 0.4,
+      max_tokens: 1500
+    })
+  });
+  const txt = await res.text();
+  if (!res.ok) throw new Error('HackClub HTTP ' + res.status + ' ' + txt.slice(0, 80));
+  return extractTextFromAny(txt);
+}
+
+async function askPollinationsGet(prompt) {
+  const full = prompt + '\n\nSADECE geçerli JSON döndür. Açıklama yapma.';
+  const url = 'https://text.pollinations.ai/' + encodeURIComponent(full) +
+    '?model=openai-fast&seed=' + Math.floor(Math.random() * 999999);
+  const res = await fetch(url, {
+    headers: { 'User-Agent': 'WorldWarMapGame/1.0', 'Accept': 'text/plain' }
+  });
+  const txt = await res.text();
+  if (!res.ok) throw new Error('PollinationsGET HTTP ' + res.status + ' ' + txt.slice(0, 80));
+  return extractTextFromAny(txt);
+}
+
+async function askPollinationsPost(prompt) {
+  const res = await fetch('https://text.pollinations.ai/openai', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'User-Agent': 'WorldWarMapGame/1.0' },
+    body: JSON.stringify({
+      model: 'openai-fast',
+      messages: [
+        { role: 'system', content: 'Sadece geçerli JSON döndür.' },
+        { role: 'user', content: prompt }
+      ],
+      temperature: 0.4,
+      private: true,
+      referrer: 'worldwar-mapgame'
+    })
+  });
+  const txt = await res.text();
+  if (!res.ok) throw new Error('PollinationsPOST HTTP ' + res.status + ' ' + txt.slice(0, 80));
+  return extractTextFromAny(txt);
+}
+
+async function askGeminiIfKey(prompt) {
+  const key = process.env.GEMINI_API_KEY || '';
+  if (!key || !key.startsWith('AIza')) throw new Error('Gemini key yok');
+  const url = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=' + encodeURIComponent(key);
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      contents: [{ role: 'user', parts: [{ text: prompt }] }],
+      generationConfig: { temperature: 0.4, maxOutputTokens: 1500, responseMimeType: 'application/json' }
+    })
+  });
+  const txt = await res.text();
+  if (!res.ok) throw new Error('Gemini HTTP ' + res.status + ' ' + txt.slice(0, 80));
+  return extractTextFromAny(txt);
+}
+
+async function askAnyAI(prompt) {
+  const errors = [];
+  const providers = [
+    ['hackclub', askHackClub],
+    ['pollinations-get', askPollinationsGet],
+    ['pollinations-post', askPollinationsPost],
+    ['gemini', askGeminiIfKey]
+  ];
+  for (const [name, fn] of providers) {
     try {
-      const sUrl = 'https://generativelanguage.googleapis.com/v1beta/models/' +
-        model + ':generateContent?key=' + encodeURIComponent(VERTEX_KEY);
-      const r = await fetch(sUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [{ role: 'user', parts: [{ text: prompt }] }],
-          generationConfig: {
-            temperature: 0.4,
-            maxOutputTokens: 1500,
-            responseMimeType: 'application/json'
-          }
-        })
-      });
-      const text = await r.text();
-      lastStatus = r.status;
-      lastText = text;
-      if (r.ok) return { status: 200, text };
+      const text = await fn(prompt);
+      if (text && text.trim().length > 2) {
+        return { ok: true, provider: name, text: text.trim() };
+      }
     } catch (e) {
-      lastText = JSON.stringify({ error: e.message });
+      errors.push(name + ': ' + e.message);
     }
   }
-  return { status: lastStatus, text: lastText };
+  return { ok: false, errors };
 }
 
 const server = http.createServer((req, res) => {
@@ -626,27 +675,42 @@ const server = http.createServer((req, res) => {
     return res.end('ok');
   }
 
+  if (url === '/ai-test') {
+    askAnyAI('Sadece şu JSON\'u döndür: {"ok":true}')
+      .then(r => {
+        res.writeHead(200, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' });
+        res.end(JSON.stringify(r));
+      })
+      .catch(e => {
+        res.writeHead(500, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' });
+        res.end(JSON.stringify({ ok: false, error: e.message }));
+      });
+    return;
+  }
+
   if (url === '/ai-proxy' && req.method === 'POST') {
     let body = '';
     req.on('data', c => body += c);
     req.on('end', async () => {
       try {
         const data = JSON.parse(body || '{}');
-        const models = data.models && Array.isArray(data.models) && data.models.length
-          ? data.models
-          : AI_MODELS;
         const prompt = data.prompt || '';
-        const result = await tryAI(prompt, models);
-        res.writeHead(result.status, {
-          'Content-Type': 'application/json',
-          'Access-Control-Allow-Origin': '*'
-        });
-        res.end(result.text);
+        const result = await askAnyAI(prompt);
+        if (result.ok) {
+          const wrapped = {
+            candidates: [{
+              content: { parts: [{ text: result.text }] }
+            }],
+            provider: result.provider
+          };
+          res.writeHead(200, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' });
+          res.end(JSON.stringify(wrapped));
+        } else {
+          res.writeHead(502, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' });
+          res.end(JSON.stringify({ error: 'Tüm AI sağlayıcıları başarısız', details: result.errors }));
+        }
       } catch (e) {
-        res.writeHead(500, {
-          'Content-Type': 'application/json',
-          'Access-Control-Allow-Origin': '*'
-        });
+        res.writeHead(500, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' });
         res.end(JSON.stringify({ error: e.message }));
       }
     });
