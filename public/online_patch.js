@@ -1,8 +1,6 @@
 (function () {
   'use strict';
 
-  var aiCooldownUntil = 0;
-
   window.WWMP_ONLINE = window.WWMP_ONLINE || false;
   window.WWMP_MY_TURN = window.WWMP_MY_TURN || false;
 
@@ -320,66 +318,143 @@
     });
   };
 
-  // ═══════════ AI MOTORU ═══════════
+  // ═══════════ YEREL SÜPER BOT (İMKANSIZ) ═══════════
 
-  function parseMoves(raw) {
-    var cleaned = String(raw || '').replace(/```json|```/g, '').trim();
-    try { return JSON.parse(cleaned); } catch (e) {}
-    var m = cleaned.match(/\{[\s\S]*\}/);
-    if (m) { try { return JSON.parse(m[0]); } catch (e) {} }
-    return null;
-  }
-
-  async function callProxy(prompt) {
-    var url = location.origin + '/ai-proxy';
-    var ctrl = new AbortController();
-    var timer = setTimeout(function () { ctrl.abort(); }, 30000);
-    var res = await fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ prompt: prompt }),
-      signal: ctrl.signal
-    });
-    clearTimeout(timer);
-    var txt = await res.text();
-    if (!res.ok) {
-      var err = new Error('Proxy HTTP ' + res.status + ' ' + txt.slice(0, 100));
-      err.status = res.status;
-      throw err;
-    }
-    var data = JSON.parse(txt);
-    var cand = data.candidates && data.candidates[0];
-    var raw = cand && cand.content && cand.content.parts
-      ? cand.content.parts.map(function (p) { return p.text || ''; }).join('')
-      : '';
-    if (data.provider) console.log('🤖 AI sağlayıcı:', data.provider);
-    return parseMoves(raw);
-  }
-
-  window.fetchAllAIMoves = async function (extremeBots) {
-    if (!extremeBots || !extremeBots.length) return null;
-    if (Date.now() < aiCooldownUntil) return null;
-
-    var botStates = extremeBots.map(function (b) { return buildBotState(b); });
-    var prompt = buildBatchSystemPrompt() + '\n\n' + buildBatchUserPrompt(botStates);
-
-    try {
-      var moves = await callProxy(prompt);
-      if (moves) {
-        console.log('🤖 AI hamleleri:', moves);
-        return moves;
-      }
-    } catch (e) {
-      console.warn('AI proxy fail:', e.message);
-    }
-
-    aiCooldownUntil = Date.now() + 15000;
-    if (!window._aiToastShown) {
-      window._aiToastShown = true;
-      safeToast('⚠️ AI şu an yanıt vermiyor, yerel bot devrede.');
-    }
+  // Ağ AI çağrılarını tamamen iptal et
+  fetchAllAIMoves = async function () {
     return null;
   };
 
-  console.log('✅ online_patch.js yüklendi (HackClub + Pollinations)');
+  // hardFallbackTurn'ü süper bot ile değiştir
+  hardFallbackTurn = async function (b) {
+    try {
+      if (over || counts[b] <= 0) return;
+      var my = counts[b];
+
+      function canAllyWith(t) {
+        if (t === b) return false;
+        if (allied(b, t)) return false;
+        if (group[t] !== 0) return false;
+        if (!adj[b].has(t)) return false;
+        var g = group[b] || 0;
+        var size = g ? members(g) : 1;
+        if (size + 1 > maxAlly()) return false;
+        return true;
+      }
+
+      // 1) Erken oyun: diğer botlarla ittifak kur (oyuncuya karşı blok)
+      if (turn <= 3) {
+        var botNeighbors = [...adj[b]].filter(function (t) {
+          return t !== playerId && counts[t] > 0 && canAllyWith(t);
+        });
+        if (botNeighbors.length) {
+          botNeighbors.sort(function (x, y) { return counts[y] - counts[x]; });
+          await botAllianceWithAnim(b, botNeighbors[0]);
+          return;
+        }
+      }
+
+      // 2) Tehdit altındaysak diğer botlarla ittifak dene
+      var hostiles = [...adj[b]].filter(function (t) { return counts[t] > 0 && !allied(b, t); });
+      var maxThreat = 0;
+      hostiles.forEach(function (t) { if (counts[t] > maxThreat) maxThreat = counts[t]; });
+      if (maxThreat > my * 1.4) {
+        var botAllies = hostiles.filter(function (t) { return t !== playerId && canAllyWith(t); });
+        if (botAllies.length) {
+          botAllies.sort(function (x, y) { return counts[y] - counts[x]; });
+          await botAllianceWithAnim(b, botAllies[0]);
+          return;
+        }
+      }
+
+      // 3) Saldırı adaylarını değerlendir
+      function evalTarget(t) {
+        if (t === b || counts[t] <= 0) return null;
+        if (allied(b, t)) return null;
+        var sea = !adj[b].has(t);
+        if (sea) {
+          if (navy[b] !== 5) return null;
+          if (coastCnt[t] === 0) return null;
+        }
+        var chance = winChance(b, t);
+        if (chance <= 0.5) return null;
+        var enemy = counts[t];
+        var commitAbs = Math.min(enemy, my);
+        if (commitAbs <= 0) return null;
+        var frac = commitAbs / my;
+        if (maxThreat > my * 1.4) frac *= 0.85;
+        frac = Math.max(0.1, Math.min(1.0, frac));
+        var ev = (2 * chance - 1) * commitAbs;
+        var score = ev * (t === playerId ? 1.15 : 1.0);
+        return { target: t, chance: chance, ev: ev, score: score, frac: frac };
+      }
+
+      var candidates = [];
+      for (var t1 of adj[b]) {
+        if (counts[t1] > 0 && !allied(b, t1)) {
+          var e1 = evalTarget(t1);
+          if (e1) candidates.push(e1);
+        }
+      }
+      if (navy[b] === 5) {
+        for (var i = 1; i <= M; i++) {
+          if (counts[i] > 0 && coastCnt[i] > 0 && i !== b && !adj[b].has(i) && !allied(b, i)) {
+            var e2 = evalTarget(i);
+            if (e2) candidates.push(e2);
+          }
+        }
+      }
+
+      candidates.sort(function (a, b2) { return b2.score - a.score; });
+      var best = candidates.length ? candidates[0] : null;
+      var canUp = canUpgrade(b);
+
+      // 4) Yükseltme veya saldırı kararı
+      if (canUp && (!best || best.ev < my * 0.12 || turn <= 2)) {
+        await botUpgradeWithAnim(b);
+        return;
+      }
+
+      if (best) {
+        var k = Math.max(1, Math.floor(my * best.frac));
+        await botAttackWithAnim(b, best.target, k);
+        return;
+      }
+
+      if (canUp) {
+        await botUpgradeWithAnim(b);
+        return;
+      }
+
+      // 5) Deniz hedefi fallback
+      if (navy[b] === 5) {
+        var seaTargets = [];
+        for (var i2 = 1; i2 <= M; i2++) {
+          if (counts[i2] > 0 && coastCnt[i2] > 0 && i2 !== b && !adj[b].has(i2) && !allied(b, i2)) {
+            seaTargets.push(i2);
+          }
+        }
+        if (seaTargets.length) {
+          seaTargets.sort(function (x, y) { return counts[x] - counts[y]; });
+          var st = seaTargets[0];
+          await botAttackWithAnim(b, st, Math.max(1, Math.floor(my * 0.5)));
+          return;
+        }
+      }
+
+      // 6) Son çare: bot komşuyla ittifak dene
+      var lastAllies = hostiles.filter(function (t) { return t !== playerId && canAllyWith(t); });
+      if (lastAllies.length) {
+        lastAllies.sort(function (x, y) { return counts[y] - counts[x]; });
+        await botAllianceWithAnim(b, lastAllies[0]);
+        return;
+      }
+
+      // 7) Pas geç
+    } catch (e) {
+      console.error('Extreme bot error:', e);
+    }
+  };
+
+  console.log('✅ online_patch.js yüklendi (yerel süper bot)');
 })();
