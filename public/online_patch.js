@@ -1,7 +1,6 @@
 (function () {
   'use strict';
 
-  var AI_MODELS = ['gemini-2.0-flash', 'gemini-2.5-flash', 'gemini-1.5-flash'];
   var aiCooldownUntil = 0;
 
   window.WWMP_ONLINE = window.WWMP_ONLINE || false;
@@ -338,7 +337,7 @@
     var res = await fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ prompt: prompt, models: AI_MODELS }),
+      body: JSON.stringify({ prompt: prompt }),
       signal: ctrl.signal
     });
     clearTimeout(timer);
@@ -353,6 +352,7 @@
     var raw = cand && cand.content && cand.content.parts
       ? cand.content.parts.map(function (p) { return p.text || ''; }).join('')
       : '';
+    if (data.provider) console.log('🤖 AI sağlayıcı:', data.provider);
     return parseMoves(raw);
   }
 
@@ -366,14 +366,14 @@
     try {
       var moves = await callProxy(prompt);
       if (moves) {
-        console.log('🤖 AI:', moves);
+        console.log('🤖 AI hamleleri:', moves);
         return moves;
       }
     } catch (e) {
       console.warn('AI proxy fail:', e.message);
     }
 
-    aiCooldownUntil = Date.now() + 30000;
+    aiCooldownUntil = Date.now() + 15000;
     if (!window._aiToastShown) {
       window._aiToastShown = true;
       safeToast('⚠️ AI şu an yanıt vermiyor, yerel bot devrede.');
@@ -381,5 +381,5 @@
     return null;
   };
 
-  console.log('✅ online_patch.js yüklendi (Vertex proxy)');
+  console.log('✅ online_patch.js yüklendi (HackClub + Pollinations)');
 })();
