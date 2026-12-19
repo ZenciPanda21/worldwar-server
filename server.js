@@ -175,27 +175,9 @@ function allied(g, a, b) { return g.group[a] !== 0 && g.group[a] === g.group[b];
 function members(g, grp) { let c = 0; for (let i = 1; i <= M; i++) if (g.group[i] === grp) c++; return c; }
 function maxAlly(g) { return Math.max(1, Math.floor(Object.keys(g.players).length / 2)); }
 
-function attackBonus(g, s) {
-  const p = g.players[s]; if (!p || p.isBot || !p.perks) return 0;
-  const k = p.perks; let b = 0;
-  if (k.commando) b += 0.20;
-  if (k.god1) b += 0.30;
-  if (k.cheat1) b += 0.25;
-  if (k.blitz && g.turn <= 5) b += 0.30;
-  return b;
-}
-function defenseBonus(g, s) {
-  const p = g.players[s]; if (!p || p.isBot || !p.perks) return 0;
-  const k = p.perks; let b = 0;
-  if (k.fortress) b += 0.20;
-  if (k.god1) b += 0.30;
-  return b;
-}
-
 function winChance(g, a, d) {
   const r = g.counts[a] / (g.counts[a] + g.counts[d]);
-  let c = Math.min(0.65, Math.max(0.40, 0.5 + (r - 0.5) * 0.8));
-  c += attackBonus(g, a) - defenseBonus(g, d);
+  const c = Math.min(0.65, Math.max(0.40, 0.5 + (r - 0.5) * 0.8));
   return Math.min(0.95, Math.max(0.05, c));
 }
 
@@ -228,8 +210,7 @@ function isIsland(g, c) {
 
 function canUpgrade(g, a) {
   if (g.navy[a] >= 5) return false;
-  if (g.counts[a] > 0 && isIsland(g, a)) return true;
-  if (g.coast[a] === 0) return false;
+  if (g.coast[a] === 0 && !isIsland(g, a)) return false;
   const lv = g.navy[a] + 1;
   const req = g.baseCells[a] + Math.max(lv, Math.ceil(g.baseCells[a] * 0.05 * lv));
   return g.counts[a] >= req;
@@ -244,16 +225,12 @@ function doAttack(g, a, d, k) {
   const chance = winChance(g, a, d);
   let msg;
   if (Math.random() < chance) {
-    const pk = g.players[a] && g.players[a].perks;
-    const gainMult = (!g.players[a].isBot && pk && pk.vet1) ? 1.1 : 1;
-    const m = transfer(g, d, a, Math.round(Math.min(k, g.counts[d]) * gainMult), sea);
+    const m = transfer(g, d, a, Math.min(k, g.counts[d]), sea);
     msg = `${names[a]} → ${names[d]}: ${m} kare ele geçirdi`;
   } else if (sea) {
     msg = `${names[a]} deniz saldırısında ${names[d]}'e yenildi`;
   } else {
-    const pk = g.players[a] && g.players[a].perks;
-    const lossMult = (!g.players[a].isBot && pk && pk.medic) ? 0.5 : 1;
-    const m = transfer(g, a, d, Math.round(Math.min(k, g.counts[a]) * lossMult), false);
+    const m = transfer(g, a, d, Math.min(k, g.counts[a]), false);
     msg = `${names[a]}, ${names[d]}'e ${m} kare kaybetti`;
   }
   recompute(g);
@@ -548,8 +525,7 @@ function startGame(code) {
     g.players[s] = { name: 'Bot ' + (b + 1), isBot: true, diff: r.diff };
   }
   r.players.forEach(p => {
-    g.players[p.slot] = { name: p.name, isBot: false, socketId: p.id, perks: p.perks || {} };
-    g.navy[p.slot] = Math.min(5, (p.perks && p.perks.navy) || 0);
+    g.players[p.slot] = { name: p.name, isBot: false, socketId: p.id };
   });
   g.order = slots;
   r.game = g;
@@ -707,7 +683,7 @@ const server = http.createServer((req, res) => {
 
   if (url === '/health') {
     res.writeHead(200, { 'Content-Type': 'text/plain', 'Access-Control-Allow-Origin': '*' });
-    return res.end('ok');
+    return res.end(gridBase ? 'ok (harita hazır)' : 'ok (harita YOK)');
   }
 
   if (url === '/' || url === '/oyun.html') {
@@ -780,7 +756,8 @@ io.on('connection', socket => {
     const r = code && rooms[code];
     if (!r) return ack({ ok: false, msg: 'Oda yok' });
     if (r.host !== socket.id) return ack({ ok: false, msg: 'Sadece kurucu başlatabilir' });
-    if (r.state !== 'lobby') { broadcastRoom(code); return ack({ ok: false, msg: 'Oyun zaten başladı' }); }
+    if (r.state !== 'lobby') return ack({ ok: false, msg: 'Oyun zaten başladı' });
+    if (!gridBase) return ack({ ok: false, msg: 'Harita henüz yüklenmedi, birkaç saniye sonra dene' });
     if (r.players.length + r.bots < 2) return ack({ ok: false, msg: 'En az 2 oyuncu gerekli' });
     startGame(code);
     ack({ ok: true });
@@ -877,8 +854,14 @@ function removeFromRoom(socket) {
   }
 }
 
-loadMap()
-  .then(() => console.log('Harita hazır, M =', M))
-  .catch(e => console.error('Harita yüklenemedi:', e.message));
+function loadMapWithRetry(n = 1) {
+  loadMap()
+    .then(() => console.log('Harita hazır, M =', M))
+    .catch(e => {
+      console.error('Harita yüklenemedi (deneme ' + n + '):', e.message);
+      setTimeout(() => loadMapWithRetry(n + 1), Math.min(30000, 2000 * n));
+    });
+}
+loadMapWithRetry();
 
 server.listen(PORT, '0.0.0.0', () => console.log('Sunucu calisiyor:', PORT));
