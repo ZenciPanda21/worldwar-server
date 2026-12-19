@@ -3,7 +3,7 @@
 
   // ═══════════════════════════════════════════════════════════════
   // AI SAĞLAYICI AYARI
-  // 1) Pollinations.ai — API KEY GEREKMEZ, ücretsiz, sınırsız
+  // 1) Pollinations (sunucu /ai-proxy üzerinden) — API KEY GEREKMEZ
   // 2) Gemini (opsiyonel, AIzaSy... ile başlayan key varsa)
   // 3) Groq (opsiyonel, gsk_... ile başlayan key varsa)
   // ═══════════════════════════════════════════════════════════════
@@ -334,7 +334,7 @@
     });
   };
 
-  // ═══════════════ AI MOTORU (Pollinations birincil) ═══════════════
+  // ═══════════════ AI MOTORU ═══════════════
 
   function parseMoves(raw) {
     var cleaned = String(raw || '').replace(/```json|```/g, '').trim();
@@ -344,9 +344,9 @@
     return null;
   }
 
-  // 1) Pollinations.ai — API key gerekmez, ücretsiz
+  // 1) Pollinations — sunucu /ai-proxy üzerinden (CORS/WebView engeli yok)
   async function callPollinations(prompt) {
-    var url = 'https://text.pollinations.ai/openai';
+    var url = location.origin + '/ai-proxy';
     var payload = {
       model: 'openai',
       messages: [
@@ -354,11 +354,10 @@
         { role: 'user', content: prompt }
       ],
       jsonMode: true,
-      private: true,
-      referrer: 'worldwar-mapgame'
+      private: true
     };
     var ctrl = new AbortController();
-    var timer = setTimeout(function () { ctrl.abort(); }, 25000);
+    var timer = setTimeout(function () { ctrl.abort(); }, 30000);
     var res = await fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -368,7 +367,7 @@
     clearTimeout(timer);
     var txt = await res.text();
     if (!res.ok) {
-      var err = new Error('Pollinations HTTP ' + res.status);
+      var err = new Error('Proxy HTTP ' + res.status);
       err.status = res.status;
       throw err;
     }
@@ -461,7 +460,7 @@
     var botStates = extremeBots.map(function (b) { return buildBotState(b); });
     var prompt = buildBatchSystemPrompt() + '\n\n' + buildBatchUserPrompt(botStates);
 
-    // 1) Pollinations (ana sağlayıcı, key gerekmez)
+    // 1) Pollinations (sunucu proxy üzerinden, key gerekmez)
     try {
       var moves = await callPollinations(prompt);
       if (moves) {
@@ -496,11 +495,11 @@
       }
     }
 
-    // 4) Hiçbiri çalışmadı → yerel bota düş
+    // 4) Hepsi başarısız → yerel bota düş
     aiBroken = true;
     safeToast('⚠️ AI servisine ulaşılamadı. Yerel İmkansız bot oynuyor.');
     return null;
   };
 
-  console.log('✅ online_patch.js yüklendi (Pollinations)');
+  console.log('✅ online_patch.js yüklendi (Pollinations proxy)');
 })();
