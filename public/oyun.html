@@ -1860,6 +1860,14 @@ function updateSliderLabel() { $('sLabel').textContent = `Kare: ${$('slider').va
 $('slider').addEventListener('input', updateSliderLabel);
 
 function selectCountry(id) {
+  if (tut.active) {
+    const st = tutList()[tut.i];
+    if (st) {
+      if (st.kind !== 'game-country') return;
+      const want = st.targetCountry === 'player' ? playerId : findNeighborCountry();
+      if (id !== want) return;
+    }
+  }
   selected = id;
   $('slider').value = Math.max(1, Math.floor(counts[playerId]/2));
   updatePanel();
@@ -2045,12 +2053,12 @@ const TUT_MAIN = [
   { kind:'setup', target:'#startBtn', title:'🎮 Başla', text:'Hazırsan "Oyuna Başla"ya bas.' },
   { kind:'game-country', targetCountry:'player', title:'📍 Ülken', text:'İşte harita! Kırmızı çerçeveli ülke senin. Diğer renkli ülkeler rakiplerin.' },
   { kind:'game-country', targetCountry:'player', title:'👆 Ülkene Dokun', text:'Alt paneli açmak için kendi ülkene dokun.', waitFor:'countrySelected' },
-  { kind:'game-ui', target:'#panel', title:'📊 Ülke Paneli', text:'Kare sayın, donanma seviyen ve eylem butonların burada. "Şans" yüzdesi saldırının kazanma ihtimalini gösterir.' },
-  { kind:'game-ui', target:'#pBtns', title:'⚓ Donanma', text:'Donanma seviyesi (Lv1–Lv5) denizden saldırı için gerekir. Yükseltmek için toprak gerekir; ada ülkeler bedava yükseltir.' },
+  { kind:'game-ui', target:'#panel', title:'📊 Ülke Paneli', none:true, text:'Kare sayın, donanma seviyen ve eylem butonların burada. "Şans" yüzdesi saldırının kazanma ihtimalini gösterir.' },
+  { kind:'game-ui', target:'#pBtns', title:'⚓ Donanma', none:true, text:'Donanma seviyesi (Lv1–Lv5) denizden saldırı için gerekir. Yükseltmek için toprak gerekir; ada ülkeler bedava yükseltir.' },
   { kind:'game-country', targetCountry:'neighbor', title:'🎯 Düşman Seç', text:'Sarı çerçeveli komşulardan birine dokun. Komşu olmayan ülkelere doğrudan saldıramazsın.', waitFor:'neighborSelected' },
-  { kind:'game-ui', target:'#pBtns', title:'⚔️ Saldır', text:'Kırmızı "Saldır" butonuna bas. Kaydırıcı ile kaç kare göndereceğini seçersin. Çok gönderirsen kazanma şansı artar ama kaybedersen daha çok kare kaybedersin.', waitFor:'attackClicked' },
-  { kind:'game-ui', target:'#pBtns', title:'🤝 İttifak', text:'Komşularınla ittifak kurabilirsin. İttifaktaki ülkeler birbirine saldırmaz ve birbirine toprak verebilir. Toprak vermek sıranı harcamaz.' },
-  { kind:'game-ui', target:'#pBtns', title:'⏭️ Tur Geç', text:'Hamlelerin bitince "Geç"e bas. Botlar sırayla oynar. Şimdilik sıra sende kalsın.', waitFor:'endTurnClicked' },
+  { kind:'game-ui', target:'#pBtns', title:'⚔️ Saldır', only:'.game-btn.red, #sliderWrap', text:'Kırmızı "Saldır" butonuna bas. Kaydırıcı ile kaç kare göndereceğini seçersin. Çok gönderirsen kazanma şansı artar ama kaybedersen daha çok kare kaybedersin.', waitFor:'attackClicked' },
+  { kind:'game-ui', target:'#pBtns', title:'🤝 İttifak', none:true, text:'Komşularınla ittifak kurabilirsin. İttifaktaki ülkeler birbirine saldırmaz ve birbirine toprak verebilir. Toprak vermek sıranı harcamaz.' },
+  { kind:'game-ui', target:'#pBtns', title:'⏭️ Tur Geç', only:'#pBtns button', onlyText:'Geç', text:'Hamlelerin bitince "Geç"e bas. Botlar sırayla oynar. Şimdilik sıra sende kalsın.', waitFor:'endTurnClicked' },
   { kind:'welcome', icon:'🎉', title:'TEMEL DERS TAMAM!', body:'<ul><li>🤝 İttifaklarla birlikte güçlen</li><li>🎯 Etkinlikleri takip et</li><li>🏆 Başarımlarla elmas kazan</li><li>❔ Menüdeki "Dersler" ile her konuyu ayrıca öğrenebilirsin</li></ul>', btn:'⚔️ Savaşa Devam Et', isEnd:true }
 ];
 
@@ -2242,6 +2250,37 @@ function openLessons() {
 function closeLessons() { $('tut-fullscreen').style.display = 'none'; }
 function restartTutorial() { localStorage.removeItem('hs_tutDone'); location.reload(); }
 
+function tutAllowed(e) {
+  const t = e.target;
+  if (t && t.closest && (t.closest('#tut-balloon') || t.closest('#tut-fullscreen'))) return true;
+  if (!tut.active) return true;
+  const step = tutList()[tut.i];
+  if (!step) return false;
+  // Harita: kaydırma serbest, ama seçim selectCountry içinde adıma göre süzülüyor
+  if (t && t.id === 'cv' && step.kind.startsWith('game')) return true;
+  if (step.none) return false;
+  if (step.only) {
+    const b = t.closest ? t.closest(step.only) : null;
+    if (!b) return false;
+    if (step.onlyText) {
+      const btn = t.closest('button');
+      if (!btn || !btn.textContent.includes(step.onlyText)) return false;
+    }
+    return true;
+  }
+  if (step.allow) return !!(t.closest && t.closest(step.allow));
+  if (['menu','setup','game-ui','page'].includes(step.kind)) {
+    const el = step.target ? document.querySelector(step.target) : null;
+    return !!(el && el.contains(t));
+  }
+  return false; // game-country kenar durumları ve bilinmeyen adımlar
+}
+['pointerdown', 'click'].forEach(function(ev) {
+  document.addEventListener(ev, function(e) {
+    if (tut.active && !tutAllowed(e)) { e.preventDefault(); e.stopPropagation(); }
+  }, true);
+});
+
 document.addEventListener('click', function(e) {
   if (!tut.active) return;
   const step = tutList()[tut.i];
@@ -2250,49 +2289,7 @@ document.addEventListener('click', function(e) {
   if (e.target.closest(sel)) setTimeout(advanceTut, 250);
 });
 
-document.addEventListener('pointerdown', function(e) {
-  if (!tut.active) return;
-  if (e.target.closest('#tut-balloon')) return;
-  if (e.target.closest('#tut-fullscreen')) return;
-  const step = tutList()[tut.i];
-  if (!step) return;
-  if (step.allow) {
-    if (!e.target.closest(step.allow)) { e.preventDefault(); e.stopPropagation(); }
-    return;
-  }
-  let allowed = false;
-  if (step.kind === 'menu' || step.kind === 'setup') {
-    const t = document.querySelector(step.target);
-    if (t && t.contains(e.target)) allowed = true;
-  } else if (step.kind === 'game-country') { if (e.target.id === 'cv') allowed = true; }
-  else if (step.kind === 'game-ui') {
-    const t = document.querySelector(step.target);
-    if (t && t.contains(e.target)) allowed = true;
-    if (e.target.closest('#panel')) allowed = true;
-  }
-  if (!allowed) { e.preventDefault(); e.stopPropagation(); }
-}, true);
 
-document.addEventListener('DOMContentLoaded', () => {
-  $('pesBtn').addEventListener('click', function() {
-    if (over) return;
-    endGame(false, 'Pes ettin! Savaş meydanından çekildin.');
-  });
-  document.querySelectorAll('#botCountRow .bc-btn').forEach(btn => {
-    btn.onclick = () => {
-      document.querySelectorAll('#botCountRow .bc-btn').forEach(b => b.classList.remove('active'));
-      btn.classList.add('active');
-      selectedBotCount = Number(btn.dataset.n) || 3;
-    };
-  });
-  document.querySelectorAll('#diffRow .bc-btn').forEach(btn => {
-    btn.onclick = () => {
-      document.querySelectorAll('#diffRow .bc-btn').forEach(b => b.classList.remove('active'));
-      btn.classList.add('active');
-      selectedDiff = btn.dataset.d || 'medium';
-    };
-  });
-});
 
 window.addEventListener('load', () => {
   if (typeof am5geodata_worldLow==='undefined') { $('hud1').textContent='Harita yüklenemedi'; return; }
