@@ -570,38 +570,25 @@ const server = http.createServer((req, res) => {
   }
 
   if (url === '/ai-proxy' && req.method === 'POST') {
-    let body = '';
-    req.on('data', c => body += c);
-    req.on('end', async () => {
-      try {
-        const parsed = JSON.parse(body || '{}');
-        const model = parsed.model || 'gemini-2.0-flash';
-        const payload = parsed.payload || parsed;
-        const key = DEFAULT_AI_KEY;
-        const r1 = await fetch('https://aiplatform.googleapis.com/v1/publishers/google/models/' + model + ':generateContent?key=' + encodeURIComponent(key), {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
-          body: JSON.stringify(payload)
-        });
-        const text1 = await r1.text();
-        if (r1.ok) {
-          res.writeHead(r1.status, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' });
-          return res.end(text1);
-        }
-        const r2 = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent?key=' + encodeURIComponent(key), {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
-          body: JSON.stringify(payload)
-        });
-        const text2 = await r2.text();
-        res.writeHead(r2.status, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' });
-        res.end(text2);
-      } catch(e) {
-        res.writeHead(500, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' });
-        res.end(JSON.stringify({ error: e.message }));
-      }
-    });
-    return;
+  let body = '';
+  req.on('data', c => body += c);
+  req.on('end', async () => {
+    try {
+      const r = await fetch('https://text.pollinations.ai/openai', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: body
+      });
+      const text = await r.text();
+      res.writeHead(r.status, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' });
+      res.end(text);
+    } catch(e) {
+      res.writeHead(500, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' });
+      res.end(JSON.stringify({ error: e.message }));
+    }
+  });
+  return;
+  }
   }
 
   if (url === '/' || url === '/oyun.html') {
