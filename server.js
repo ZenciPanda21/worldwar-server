@@ -507,8 +507,13 @@ function startGame(code) {
   if (totalSlots < 2) return;
 
   const g = newGame();
+  const hasLand = new Uint8Array(M + 1);
+  for (let i = 0; i < gridBase.length; i++) if (gridBase[i]) hasLand[gridBase[i]] = 1;
   const lands = [];
-  for (let i = 1; i <= M; i++) if (g.baseCells[i] > 0) lands.push(i);
+  for (let i = 1; i <= M; i++) if (hasLand[i]) lands.push(i);
+  if (lands.length < totalSlots) {
+    return; // yeterli ülke yok, sessizce geçme: istemci hata görsün
+  }
   for (let i = lands.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
     [lands[i], lands[j]] = [lands[j], lands[i]];
