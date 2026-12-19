@@ -778,10 +778,14 @@ io.on('connection', socket => {
     if (p.rerolls <= 0) return ack({ ok: false, msg: 'Hakkın kalmadı' });
 
     const g = r.game;
-    const used = new Set(r.players.map(x => x.slot));
+    // Kullanılan ülkeler: tüm oyuncu ve botların slotları (bot slotları da dahil)
+    const used = new Set(Object.keys(g.players).map(Number));
+    // Harita ızgarasından kara ülkeleri (baseCells kurulum aşamasında boştur)
+    const hasLand = new Uint8Array(M + 1);
+    for (let i = 0; i < gridBase.length; i++) if (gridBase[i]) hasLand[gridBase[i]] = 1;
     const candidates = [];
     for (let i = 1; i <= M; i++) {
-      if (g.baseCells[i] > 0 && !used.has(i)) candidates.push(i);
+      if (hasLand[i] && !used.has(i)) candidates.push(i);
     }
     if (!candidates.length) return ack({ ok: false, msg: 'Uygun ülke yok' });
     const newSlot = candidates[Math.floor(Math.random() * candidates.length)];
