@@ -1,16 +1,8 @@
 (function () {
   'use strict';
 
-  // ═══════════════════════════════════════════════════════════════
-  // AI SAĞLAYICI AYARI
-  // Vertex AI Express (AQ. anahtarı) + AI Studio yedeği + Pollinations
-  // ═══════════════════════════════════════════════════════════════
-  var GEMINI_KEY = 'AQ.Ab8RN6JWs4FStT9gCdKAKzIzqzysWRbkE66x0h5bsyodEYemKw';
-
-  var VERTEX_MODELS = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-1.5-flash'];
-  var STUDIO_MODELS = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-1.5-flash'];
-
-  var aiCooldownUntil = 0; // 401/rate-limit sonrası kısa süre bekle
+  var AI_MODELS = ['gemini-2.0-flash', 'gemini-2.5-flash', 'gemini-1.5-flash'];
+  var aiCooldownUntil = 0;
 
   window.WWMP_ONLINE = window.WWMP_ONLINE || false;
   window.WWMP_MY_TURN = window.WWMP_MY_TURN || false;
@@ -19,7 +11,7 @@
     if (typeof showToast === 'function') showToast(m);
   }
 
-  // ═══════════════ OFFLINE/ONLINE KANCALARI ═══════════════
+  // ═══════════ OFFLINE/ONLINE KANCALARI ═══════════
 
   var _origSave = saveGameState;
   saveGameState = function () {
@@ -121,7 +113,7 @@
     }
   };
 
-  // ═══════════════ ONLINE SETUP / STATE / END ═══════════════
+  // ═══════════ ONLINE SETUP / STATE / END ═══════════
 
   window.ooSetupPreview = function (mySlot) {
     if (!gridBase) return;
@@ -309,8 +301,6 @@
     if (cvEl) cvEl.style.pointerEvents = '';
   };
 
-  // ═══════════════ İTTİFAK TEKLİFİ MODALI ═══════════════
-
   window.ooHandleOnlineAlliance = function (fromName, fromCountry) {
     return new Promise(function (resolve) {
       var m = document.getElementById('alliance-modal');
@@ -331,7 +321,7 @@
     });
   };
 
-  // ═══════════════ AI MOTORU ═══════════════
+  // ═══════════ AI MOTORU ═══════════
 
   function parseMoves(raw) {
     var cleaned = String(raw || '').replace(/```json|```/g, '').trim();
@@ -341,106 +331,27 @@
     return null;
   }
 
-  async function callVertex(model, prompt) {
-    var url = 'https://aiplatform.googleapis.com/v1/publishers/google/models/' +
-              model + ':generateContent';
-    var payload = {
-      contents: [{ role: 'user', parts: [{ text: prompt }] }],
-      generationConfig: {
-        temperature: 0.4,
-        maxOutputTokens: 1500,
-        responseMimeType: 'application/json'
-      }
-    };
-    var ctrl = new AbortController();
-    var timer = setTimeout(function () { ctrl.abort(); }, 25000);
-    var res = await fetch(url, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-goog-api-key': GEMINI_KEY
-      },
-      body: JSON.stringify(payload),
-      signal: ctrl.signal
-    });
-    clearTimeout(timer);
-    var txt = await res.text();
-    if (!res.ok) {
-      var err = new Error('Vertex HTTP ' + res.status + ' ' + txt.slice(0, 80));
-      err.status = res.status;
-      throw err;
-    }
-    var data = JSON.parse(txt);
-    var cand = data.candidates && data.candidates[0];
-    var raw = cand && cand.content && cand.content.parts
-      ? cand.content.parts.map(function (p) { return p.text || ''; }).join('')
-      : '';
-    return parseMoves(raw);
-  }
-
-  async function callStudio(model, prompt) {
-    var url = 'https://generativelanguage.googleapis.com/v1beta/models/' +
-              model + ':generateContent?key=' + encodeURIComponent(GEMINI_KEY);
-    var payload = {
-      contents: [{ role: 'user', parts: [{ text: prompt }] }],
-      generationConfig: {
-        temperature: 0.4,
-        maxOutputTokens: 1500,
-        responseMimeType: 'application/json'
-      }
-    };
-    var ctrl = new AbortController();
-    var timer = setTimeout(function () { ctrl.abort(); }, 25000);
-    var res = await fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-      signal: ctrl.signal
-    });
-    clearTimeout(timer);
-    var txt = await res.text();
-    if (!res.ok) {
-      var err = new Error('Studio HTTP ' + res.status + ' ' + txt.slice(0, 80));
-      err.status = res.status;
-      throw err;
-    }
-    var data = JSON.parse(txt);
-    var cand = data.candidates && data.candidates[0];
-    var raw = cand && cand.content && cand.content.parts
-      ? cand.content.parts.map(function (p) { return p.text || ''; }).join('')
-      : '';
-    return parseMoves(raw);
-  }
-
-  async function callPollinations(prompt) {
+  async function callProxy(prompt) {
     var url = location.origin + '/ai-proxy';
-    var payload = {
-      model: 'openai',
-      messages: [
-        { role: 'system', content: 'Sadece geçerli JSON döndür.' },
-        { role: 'user', content: prompt }
-      ],
-      jsonMode: true,
-      private: true
-    };
     var ctrl = new AbortController();
     var timer = setTimeout(function () { ctrl.abort(); }, 30000);
     var res = await fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
+      body: JSON.stringify({ prompt: prompt, models: AI_MODELS }),
       signal: ctrl.signal
     });
     clearTimeout(timer);
     var txt = await res.text();
     if (!res.ok) {
-      var err = new Error('Proxy HTTP ' + res.status);
+      var err = new Error('Proxy HTTP ' + res.status + ' ' + txt.slice(0, 100));
       err.status = res.status;
       throw err;
     }
     var data = JSON.parse(txt);
-    var raw = data.choices && data.choices[0] && data.choices[0].message
-      ? data.choices[0].message.content
+    var cand = data.candidates && data.candidates[0];
+    var raw = cand && cand.content && cand.content.parts
+      ? cand.content.parts.map(function (p) { return p.text || ''; }).join('')
       : '';
     return parseMoves(raw);
   }
@@ -452,49 +363,17 @@
     var botStates = extremeBots.map(function (b) { return buildBotState(b); });
     var prompt = buildBatchSystemPrompt() + '\n\n' + buildBatchUserPrompt(botStates);
 
-    // 1) Vertex AI Express (AQ. anahtarı)
-    for (var i = 0; i < VERTEX_MODELS.length; i++) {
-      try {
-        var mv = await callVertex(VERTEX_MODELS[i], prompt);
-        if (mv) {
-          console.log('🤖 Vertex (' + VERTEX_MODELS[i] + '):', mv);
-          return mv;
-        }
-      } catch (e) {
-        console.warn('Vertex ' + VERTEX_MODELS[i] + ':', e.message);
-        if (e.name === 'AbortError') break;
-        if (e.status === 401 || e.status === 403) break;
-      }
-    }
-
-    // 2) AI Studio (AIzaSy... yedek)
-    for (var j = 0; j < STUDIO_MODELS.length; j++) {
-      try {
-        var ms = await callStudio(STUDIO_MODELS[j], prompt);
-        if (ms) {
-          console.log('🤖 Studio (' + STUDIO_MODELS[j] + '):', ms);
-          return ms;
-        }
-      } catch (e2) {
-        console.warn('Studio ' + STUDIO_MODELS[j] + ':', e2.message);
-        if (e2.name === 'AbortError') break;
-        if (e2.status === 401 || e2.status === 403) break;
-      }
-    }
-
-    // 3) Pollinations proxy yedek
     try {
-      var mp = await callPollinations(prompt);
-      if (mp) {
-        console.log('🤖 Pollinations:', mp);
-        return mp;
+      var moves = await callProxy(prompt);
+      if (moves) {
+        console.log('🤖 AI:', moves);
+        return moves;
       }
-    } catch (e3) {
-      console.warn('Pollinations:', e3.message);
+    } catch (e) {
+      console.warn('AI proxy fail:', e.message);
     }
 
-    // 4) Hiçbiri çalışmadı → 20 sn bekle, yerel bot oynasın
-    aiCooldownUntil = Date.now() + 20000;
+    aiCooldownUntil = Date.now() + 30000;
     if (!window._aiToastShown) {
       window._aiToastShown = true;
       safeToast('⚠️ AI şu an yanıt vermiyor, yerel bot devrede.');
@@ -502,5 +381,5 @@
     return null;
   };
 
-  console.log('✅ online_patch.js yüklendi (Vertex + Studio + Pollinations)');
+  console.log('✅ online_patch.js yüklendi (Vertex proxy)');
 })();
