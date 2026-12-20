@@ -2230,6 +2230,7 @@ function showTutStep(idx) {
   } else if (step.target) {
     const el = document.querySelector(step.target);
     if (el) targetRect = getTargetLocalRect(el);
+    if (targetRect && !(targetRect.width > 0 && targetRect.height > 0)) targetRect = null;
     if (!targetRect && step.kind !== 'page') return showTutStep(idx + 1);
   }
   tut.targetRect = targetRect;
@@ -2297,6 +2298,9 @@ function tutAllowed(e) {
   const t = e.target;
   if (t && t.closest && (t.closest('#tut-balloon') || t.closest('#tut-fullscreen'))) return true;
   if (!tut.active) return true;
+  const ov = $('tut-overlay'), fsv = $('tut-fullscreen');
+  const visible = (ov && ov.style.display !== 'none') || (fsv && fsv.style.display !== 'none');
+  if (!visible) return true;
   const step = tutList()[tut.i];
   if (!step) return false;
   // Harita: kaydırma serbest, ama seçim selectCountry içinde adıma göre süzülüyor
