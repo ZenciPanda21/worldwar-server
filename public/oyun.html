@@ -229,6 +229,9 @@ button.game-btn.gray{background:#6c757d;}
 .alliance-accept:hover{background:#38b66d;}
 .alliance-reject{background:#c0392b;color:#fff;}
 .alliance-reject:hover{background:#d64545;}
+.shop-tabs{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 10px}
+.shop-tab{background:#1b2233;color:#ddd;border:1px solid #2c3550;border-radius:14px;padding:6px 12px;font-size:13px;cursor:pointer}
+.shop-tab.active{background:#2d6cdf;border-color:#2d6cdf;color:#fff}
 </style>
 </head>
 <body class="theme-notebook">
@@ -350,6 +353,7 @@ button.game-btn.gray{background:#6c757d;}
     <div id="shop-modal" class="modal-overlay">
       <div class="modal-content" style="max-width:1100px;">
         <div class="modal-header"><h2>🛒 Mağaza <span style="font-size:12px;color:#888;font-family:sans-serif;margin-left:10px">(Kalıcı + Tüketilebilir)</span></h2><button class="modal-close" onclick="closeShop()">×</button></div>
+        <div class="shop-tabs" id="shop-tabs"></div>
         <div class="shop-grid" id="shop-items"></div>
       </div>
     </div>
@@ -829,45 +833,80 @@ function checkChallengeSuccess() {
 }
 
 const SHOP_POOL = [
-  { id:'navy1', title:'⚓ Donanma Lv1', desc:'Her oyuna Lv1 donanma ile başla.', cost:150, type:'gems', icon:'💎', consumable:false },
-  { id:'navy2', title:'⚓x2 Donanma Lv2', desc:'Her oyuna Lv2 donanma ile başla.', cost:500, type:'gems', icon:'💎', consumable:false },
-  { id:'navy3', title:'⚓x3 Donanma Lv3', desc:'Her oyuna Lv3 donanma ile başla.', cost:1500, type:'gems', icon:'💎', consumable:false },
-  { id:'navy4', title:'⚓x4 Donanma Lv4', desc:'Her oyuna Lv4 donanma ile başla.', cost:4000, type:'gems', icon:'💎', consumable:false },
-  { id:'navy5', title:'⚓x5 Donanma Lv5', desc:'Her oyuna Lv5 donanma ile başla.', cost:10000, type:'gems', icon:'💎', consumable:false },
+  // ── ⚓ DONANMA (kalıcı, elmas) ──
+  { id:'navy1', title:'⚓ Donanma Lv1', desc:'Her oyuna Lv1 donanma ile başla.', cost:600, type:'gems', icon:'💎', consumable:false },
+  { id:'navy2', title:'⚓ Donanma Lv2', desc:'Her oyuna Lv2 donanma ile başla.', cost:2000, type:'gems', icon:'💎', consumable:false },
+  { id:'navy3', title:'⚓ Donanma Lv3', desc:'Her oyuna Lv3 donanma ile başla.', cost:5000, type:'gems', icon:'💎', consumable:false },
+  { id:'navy4', title:'⚓ Donanma Lv4', desc:'Her oyuna Lv4 donanma ile başla.', cost:12000, type:'gems', icon:'💎', consumable:false },
+  { id:'navy5', title:'⚓ Donanma Lv5', desc:'Her oyuna Lv5 donanma ile başla.', cost:25000, type:'gems', icon:'💎', consumable:false },
+
+  // ── ⚔️ SAVAŞ (kalıcı) ──
   { id:'commando', title:'🎖️ Özel Kuvvetler', desc:'Kalıcı +%20 saldırı kazanma.', cost:8000, type:'wood', icon:'🪵', consumable:false },
-  { id:'fortress', title:'🏰 Kale', desc:'Kalıcı +%20 savunma.', cost:15000, type:'gold', icon:'🪙', consumable:false },
   { id:'blitz', title:'⚡ Yıldırım Savaşı', desc:'Her oyunda ilk 5 tur +%30 saldırı.', cost:5000, type:'wood', icon:'🪵', consumable:false },
+  { id:'fortress', title:'🏰 Kale', desc:'Kalıcı +%20 savunma.', cost:15000, type:'gold', icon:'🪙', consumable:false },
   { id:'medic', title:'🏥 Savaş Hekimi', desc:'Kalıcı %50 daha az kayıp.', cost:12000, type:'gold', icon:'🪙', consumable:false },
-  { id:'cheat1', title:'🎯 Keskin Nişancı', desc:'Kalıcı +%25 kazanma.', cost:8000, type:'gems', icon:'💎', consumable:false },
-  { id:'god1', title:'⚡ Tanrı Modu', desc:'Kalıcı +%30 saldırı +%30 savunma.', cost:15000, type:'gems', icon:'💎', consumable:false },
-  { id:'luck1', title:'🍀 Şanslı Gün', desc:'Her oyunda +1 ücretsiz reroll.', cost:200, type:'gems', icon:'💎', consumable:false },
-  { id:'vet1', title:'🎖️ Gazi', desc:'Kalıcı +%10 toprak kazanımı.', cost:1500, type:'gems', icon:'💎', consumable:false },
-  { id:'reroll1', title:'🎲 Şans +1', desc:'Kalıcı +1 reroll (en yüksek paket geçerli).', cost:3000, type:'gold', icon:'🪙', consumable:false },
-  { id:'reroll2', title:'🎲x2 Şans +2', desc:'Kalıcı +2 (en yüksek paket geçerli).', cost:5500, type:'gold', icon:'🪙', consumable:false },
-  { id:'reroll3', title:'🎲x3 Şans +3', desc:'Kalıcı +3 (en yüksek paket geçerli).', cost:8000, type:'gold', icon:'🪙', consumable:false },
-  { id:'reroll4', title:'🎲x4 Şans +4', desc:'Kalıcı +4 (en yüksek paket geçerli).', cost:12000, type:'gold', icon:'🪙', consumable:false },
-  { id:'reroll5', title:'🎲x5 Şans +5', desc:'Kalıcı +5 (en yüksek paket geçerli).', cost:16000, type:'gold', icon:'🪙', consumable:false },
-  { id:'gold1', title:'💰 Altın +500', desc:'Anında +500 Altın.', cost:30, type:'gems', icon:'💎', consumable:true },
-  { id:'gold2', title:'💰 Altın +1000', desc:'Anında +1000 Altın.', cost:50, type:'gems', icon:'💎', consumable:true },
-  { id:'gold3', title:'💰 Altın +2500', desc:'Anında +2500 Altın.', cost:120, type:'gems', icon:'💎', consumable:true },
-  { id:'gold4', title:'💰 Altın +5000', desc:'Anında +5000 Altın.', cost:250, type:'gems', icon:'💎', consumable:true },
-  { id:'mag1', title:'🧲 Mıknatıs +500/+500', desc:'Anında +500 Altın +500 Odun.', cost:200, type:'gems', icon:'💎', consumable:true },
-  { id:'mag2', title:'🧲 Mıknatıs +1500/+1500', desc:'Anında +1500 Altın +1500 Odun.', cost:500, type:'gems', icon:'💎', consumable:true },
-  { id:'nuke1', title:'💣 Nükleer Bomba', desc:'Sonraki oyunda 1 rakibi yok et.', cost:300, type:'gems', icon:'💎', consumable:true },
-  { id:'nuke2', title:'💣💣 Çifte Bomba', desc:'Sonraki oyunda 2 rakibi yok et.', cost:800, type:'gems', icon:'💎', consumable:true },
-  { id:'nuke3', title:'☢️ Kıyamet Bombası', desc:'Sonraki oyunda tüm rakiplere %30 hasar.', cost:2500, type:'gems', icon:'💎', consumable:true },
+  { id:'cheat1', title:'🎯 Keskin Nişancı', desc:'Kalıcı +%25 kazanma.', cost:15000, type:'gems', icon:'💎', consumable:false },
+  { id:'god1', title:'🔥 Tanrı Modu', desc:'Kalıcı +%30 saldırı +%30 savunma.', cost:30000, type:'gems', icon:'💎', consumable:false },
+  { id:'vet1', title:'🎖️ Gazi', desc:'Kalıcı +%10 toprak kazanımı.', cost:5000, type:'gems', icon:'💎', consumable:false },
+
+  // ── 🎲 ŞANS / REROLL (kalıcı, en yüksek paket geçerli) ──
+  { id:'luck1', title:'🍀 Şanslı Gün', desc:'Her oyunda +1 ücretsiz ülke değiştirme.', cost:800, type:'gems', icon:'💎', consumable:false },
+  { id:'reroll1', title:'🎲 Şans +1', desc:'Kalıcı +1 ülke değiştirme (en yüksek paket geçerli).', cost:8000, type:'gold', icon:'🪙', consumable:false },
+  { id:'reroll2', title:'🎲x2 Şans +2', desc:'Kalıcı +2 ülke değiştirme (en yüksek paket geçerli).', cost:15000, type:'gold', icon:'🪙', consumable:false },
+  { id:'reroll3', title:'🎲x3 Şans +3', desc:'Kalıcı +3 ülke değiştirme (en yüksek paket geçerli).', cost:25000, type:'gold', icon:'🪙', consumable:false },
+  { id:'reroll4', title:'🎲x4 Şans +4', desc:'Kalıcı +4 ülke değiştirme (en yüksek paket geçerli).', cost:40000, type:'gold', icon:'🪙', consumable:false },
+  { id:'reroll5', title:'🎲x5 Şans +5', desc:'Kalıcı +5 ülke değiştirme (en yüksek paket geçerli).', cost:60000, type:'gold', icon:'🪙', consumable:false },
+
+  // ── 💰 EKONOMİ (tek seferlik) ──
+  { id:'gold1', title:'💰 Altın +500', desc:'Anında +500 Altın.', cost:120, type:'gems', icon:'💎', consumable:true },
+  { id:'gold2', title:'💰 Altın +1000', desc:'Anında +1000 Altın.', cost:200, type:'gems', icon:'💎', consumable:true },
+  { id:'gold3', title:'💰 Altın +2500', desc:'Anında +2500 Altın.', cost:450, type:'gems', icon:'💎', consumable:true },
+  { id:'gold4', title:'💰 Altın +5000', desc:'Anında +5000 Altın.', cost:900, type:'gems', icon:'💎', consumable:true },
+  { id:'gold5', title:'🏦 Altın Hazinesi', desc:'Anında +20.000 Altın.', cost:1500, type:'gems', icon:'💎', consumable:true },
+  { id:'mag1', title:'🧲 Mıknatıs +500/+500', desc:'Anında +500 Altın +500 Odun.', cost:800, type:'gems', icon:'💎', consumable:true },
+  { id:'mag2', title:'🧲 Mıknatıs +1500/+1500', desc:'Anında +1500 Altın +1500 Odun.', cost:2000, type:'gems', icon:'💎', consumable:true },
+  { id:'bonus3', title:'🪵 Odun Sandığı', desc:'Anında +2000 Odun.', cost:200, type:'gems', icon:'💎', consumable:true },
+  { id:'wood4', title:'🪵 Kereste Yığını', desc:'Anında +10.000 Odun.', cost:900, type:'gems', icon:'💎', consumable:true },
   { id:'bonus1', title:'🎁 Günlük Hediye', desc:'Anında +500 Altın +100 Odun.', cost:0, type:'gold', icon:'🎁', consumable:true },
   { id:'bonus2', title:'💎 Elmas Kesesi', desc:'Anında +50 Elmas.', cost:1000, type:'gold', icon:'🪙', consumable:true },
-  { id:'bonus3', title:'🪵 Odun Sandığı', desc:'Anında +2000 Odun.', cost:50, type:'gems', icon:'💎', consumable:true }
+  { id:'gems1', title:'💠 Kristal Sandığı', desc:'Anında +100 Elmas.', cost:25000, type:'gold', icon:'💠', consumable:true },
+  { id:'gems2', title:'💠💠 Büyük Kristal', desc:'Anında +300 Elmas.', cost:60000, type:'gold', icon:'💠', consumable:true },
+
+  // ── 💣 BOMBALAR (tek seferlik, sadece offline) ──
+  { id:'nuke1', title:'💣 Nükleer Bomba', desc:'Sonraki offline oyunda 1 rakibi yok et.', cost:1200, type:'gems', icon:'💎', consumable:true },
+  { id:'nuke2', title:'💣💣 Çifte Bomba', desc:'Sonraki offline oyunda 2 rakibi yok et.', cost:3000, type:'gems', icon:'💎', consumable:true },
+  { id:'nuke3', title:'☢️ Kıyamet Bombası', desc:'Sonraki offline oyunda tüm rakiplere %30 hasar.', cost:9000, type:'gems', icon:'💎', consumable:true }
 ];
 
 function getShopItems() { return SHOP_POOL; }
 function openShop() { checkShopReset(); $('shop-modal').classList.add('show'); renderShop(); }
 function closeShop() { $('shop-modal').classList.remove('show'); }
 
+const SHOP_CATS = [
+  { key:'all',  label:'Tümü' },
+  { key:'navy', label:'⚓ Donanma' },
+  { key:'war',  label:'⚔️ Savaş' },
+  { key:'luck', label:'🎲 Şans' },
+  { key:'eco',  label:'💰 Ekonomi' },
+  { key:'bomb', label:'💣 Bomba' }
+];
+let shopTab = 'all';
+function shopCatOf(id) {
+  if (/^navy\d$/.test(id)) return 'navy';
+  if (['commando','blitz','fortress','medic','cheat1','god1','vet1'].includes(id)) return 'war';
+  if (id === 'luck1' || /^reroll\d$/.test(id)) return 'luck';
+  if (/^nuke\d$/.test(id)) return 'bomb';
+  return 'eco';
+}
+function setShopTab(k) { shopTab = k; renderShop(); }
+
 function renderShop() {
   updateResUI();
-  const items = getShopItems();
+  const tabs = $('shop-tabs');
+  if (tabs) {
+    tabs.innerHTML = SHOP_CATS.map(c => `<button class="shop-tab ${c.key===shopTab?'active':''}" onclick="setShopTab('${c.key}')">${c.label}</button>`).join('');
+  }
+  const items = getShopItems().filter(it => shopTab === 'all' || shopCatOf(it.id) === shopTab);
   let html = '';
   items.forEach(it => {
     const isOwned = !it.consumable && purchased[it.id];
@@ -881,7 +920,7 @@ function renderShop() {
       : '<span class="stock-badge" style="background:#2fa35b">KALICI</span>';
     html += `<div class="shop-item"><div><h4>${it.title} ${badge}</h4><p>${it.desc}</p></div><button class="buy-btn ${btnClass}" ${btnClass==='disabled'?'disabled':''} onclick="buyItem('${it.id}','${it.type}',${it.cost})">${btnText}</button></div>`;
   });
-  $('shop-items').innerHTML = html;
+  $('shop-items').innerHTML = html || '<p style="color:#888;padding:12px">Bu kategoride eşya yok.</p>';
 }
 
 function buyItem(id, type, cost) {
@@ -899,6 +938,10 @@ function buyItem(id, type, cost) {
     else if (id === 'gold2') { res.gold += 1000; }
     else if (id === 'gold3') { res.gold += 2500; }
     else if (id === 'gold4') { res.gold += 5000; }
+    else if (id === 'gold5') { res.gold += 20000; }
+    else if (id === 'wood4') { res.wood += 10000; }
+    else if (id === 'gems1') { res.gems += 100; }
+    else if (id === 'gems2') { res.gems += 300; }
     else if (id === 'mag1') { res.gold += 500; res.wood += 500; }
     else if (id === 'mag2') { res.gold += 1500; res.wood += 1500; }
     else if (id === 'nuke1') { pendingNukes.nuke1++; savePendingNukes(); }
