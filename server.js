@@ -266,6 +266,60 @@ function doBreakAlliance(g, a, t) {
   return { ok: true, msg: `${names[a]} - ${names[t]} ittifakı bozuldu` };
 }
 
+const DIRS4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+const REROLL_EXTRA_CAP = 2; // toplam ekstra ülke değiştirme hakkı en fazla bu kadar
+
+// Seçilen kareler kenardan birbirine bağlı mı? (çapraz bağlantı sayılmaz)
+function isEdgeConnected(cells) {
+  if (!cells.length) return false;
+  const set = new Set(cells);
+  const seen = new Set([cells[0]]);
+  const stack = [cells[0]];
+  while (stack.length) {
+    const i = stack.pop();
+    const x = i % W, y = (i / W) | 0;
+    for (const [dx, dy] of DIRS4) {
+      const nx = x + dx, ny = y + dy;
+      if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
+      const j = ny * W + nx;
+      if (set.has(j) && !seen.has(j)) { seen.add(j); stack.push(j); }
+    }
+  }
+  return seen.size === set.size;
+}
+
+// Seçilen karelerden en az biri, hedef ülkenin bir karesine kenardan değiyor mu?
+function touchesOwner(g, cells, owner) {
+  for (const i of cells) {
+    const x = i % W, y = (i / W) | 0;
+    for (const [dx, dy] of DIRS4) {
+      const nx = x + dx, ny = y + dy;
+      if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
+      if (g.grid[ny * W + nx] === owner) return true;
+    }
+  }
+  return false;
+}
+
+// İttifak üyesine toprak verme. Sıra harcamaz, kendi sırasında çağrılır.
+function doDonate(g, a, to, cells) {
+  if (!Number.isInteger(to) || to === a || !g.players[to]) return { ok: false, msg: 'Geçersiz hedef' };
+  if (!allied(g, a, to)) return { ok: false, msg: 'Sadece ittifak üyelerine toprak verebilirsin' };
+  if (!Array.isArray(cells) || cells.length === 0) return { ok: false, msg: 'Kare seçilmedi' };
+  const uniq = [...new Set(cells)];
+  if (uniq.length !== cells.length) return { ok: false, msg: 'Aynı kare birden fazla seçildi' };
+  for (const i of uniq) {
+    if (!Number.isInteger(i) || i < 0 || i >= W * H) return { ok: false, msg: 'Geçersiz kare' };
+    if (g.grid[i] !== a) return { ok: false, msg: 'Sadece kendi karelerini verebilirsin' };
+  }
+  if (uniq.length >= g.counts[a]) return { ok: false, msg: 'Ülkende en az 1 kare kalmalı' };
+  if (!isEdgeConnected(uniq)) return { ok: false, msg: 'Verilen kareler kenardan birbirine bağlı olmalı' };
+  if (!touchesOwner(g, uniq, to)) return { ok: false, msg: 'Verilen kareler müttefikin topraklarına değmeli' };
+  for (const i of uniq) g.grid[i] = to;
+  recompute(g);
+  return { ok: true, msg: `${names[a]}, ${names[to]}'e ${uniq.length} kare verdi` };
+}
+
 function checkEnd(g) {
   const alive = g.order.filter(s => g.counts[s] > 0);
   if (alive.length === 0) { g.over = true; g.winner = null; return true; }
@@ -522,7 +576,7 @@ function startGame(code) {
 
   r.players.forEach((p, idx) => {
     p.slot = slots[idx];
-    p.rerolls = 3 + ((p.perks && p.perks.extraRerolls) || 0);
+    p.rerolls = 3 + Math.min(REROLL_EXTRA_CAP, (p.perks && p.perks.extraRerolls) || 0);
     p.ready = false;
   });
   for (let b = 0; b < r.bots; b++) {
@@ -628,6 +682,11 @@ function handleAction(code, socket, action) {
 
     const to = Number(action.to);
 
+    if (action.type === 'donate') {
+      const res = doDonate(g, slot, to, action.cells);
+      if (res.ok) { g.log.push(res.msg); broadcastGame(code); }
+      return resolve(res);
+    }
     if (action.type === 'attack') return finish(doAttack(g, slot, to, Number(action.k) || 1));
     if (action.type === 'upgrade') return finish(doUpgrade(g, slot));
     if (action.type === 'pass') return finish({ ok: true, msg: `${p.name} geçti` });
