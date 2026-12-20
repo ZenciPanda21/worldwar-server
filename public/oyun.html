@@ -2328,6 +2328,27 @@ function tutAllowed(e) {
   }, true);
 });
 
+document.addEventListener('DOMContentLoaded', () => {
+  $('pesBtn').addEventListener('click', function() {
+    if (over) return;
+    endGame(false, 'Pes ettin! Savaş meydanından çekildin.');
+  });
+  document.querySelectorAll('#botCountRow .bc-btn').forEach(btn => {
+    btn.onclick = () => {
+      document.querySelectorAll('#botCountRow .bc-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      selectedBotCount = Number(btn.dataset.n) || 3;
+    };
+  });
+  document.querySelectorAll('#diffRow .bc-btn').forEach(btn => {
+    btn.onclick = () => {
+      document.querySelectorAll('#diffRow .bc-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      selectedDiff = btn.dataset.d || 'medium';
+    };
+  });
+});
+
 document.addEventListener('click', function(e) {
   if (!tut.active) return;
   const step = tutList()[tut.i];
