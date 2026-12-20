@@ -851,11 +851,8 @@ const SHOP_POOL = [
 
   // ── 🎲 ŞANS / REROLL (kalıcı, en yüksek paket geçerli) ──
   { id:'luck1', title:'🍀 Şanslı Gün', desc:'Her oyunda +1 ücretsiz ülke değiştirme.', cost:800, type:'gems', icon:'💎', consumable:false },
-  { id:'reroll1', title:'🎲 Şans +1', desc:'Kalıcı +1 ülke değiştirme (en yüksek paket geçerli).', cost:8000, type:'gold', icon:'🪙', consumable:false },
-  { id:'reroll2', title:'🎲x2 Şans +2', desc:'Kalıcı +2 ülke değiştirme (en yüksek paket geçerli).', cost:15000, type:'gold', icon:'🪙', consumable:false },
-  { id:'reroll3', title:'🎲x3 Şans +3', desc:'Kalıcı +3 ülke değiştirme (en yüksek paket geçerli).', cost:25000, type:'gold', icon:'🪙', consumable:false },
-  { id:'reroll4', title:'🎲x4 Şans +4', desc:'Kalıcı +4 ülke değiştirme (en yüksek paket geçerli).', cost:40000, type:'gold', icon:'🪙', consumable:false },
-  { id:'reroll5', title:'🎲x5 Şans +5', desc:'Kalıcı +5 ülke değiştirme (en yüksek paket geçerli).', cost:60000, type:'gold', icon:'🪙', consumable:false },
+  { id:'reroll1', title:'🎲 Şans +1', desc:'Kalıcı +1 ülke değiştirme. Toplam ekstra hak en fazla +2.', cost:8000, type:'gold', icon:'🪙', consumable:false },
+  { id:'reroll2', title:'🎲x2 Şans +2', desc:'Kalıcı +2 ülke değiştirme. Toplam ekstra hak en fazla +2.', cost:15000, type:'gold', icon:'🪙', consumable:false },
 
   // ── 💰 EKONOMİ (tek seferlik) ──
   { id:'gold1', title:'💰 Altın +500', desc:'Anında +500 Altın.', cost:120, type:'gems', icon:'💎', consumable:true },
@@ -916,8 +913,8 @@ function renderShop() {
     else btnText = `${it.icon} ${it.cost}`;
     let btnClass = (isOwned || !canAfford) ? 'disabled' : '';
     const badge = it.consumable
-      ? '<span class="stock-badge" style="background:#2d6cdf">TÜKETİLEBİLİR</span>'
-      : '<span class="stock-badge" style="background:#2fa35b">KALICI</span>';
+      ? '<span class="stock-badge" style="background:#d9552b">💥 TEK KULLANIM</span>'
+      : '<span class="stock-badge" style="background:#c9a227;color:#1a1305">🏛️ KALICI GÜÇ</span>';
     html += `<div class="shop-item"><div><h4>${it.title} ${badge}</h4><p>${it.desc}</p></div><button class="buy-btn ${btnClass}" ${btnClass==='disabled'?'disabled':''} onclick="buyItem('${it.id}','${it.type}',${it.cost})">${btnText}</button></div>`;
   });
   $('shop-items').innerHTML = html || '<p style="color:#888;padding:12px">Bu kategoride eşya yok.</p>';
@@ -1070,6 +1067,7 @@ function showRerollModal() {
   $('rerollName').textContent = names[tempPlayerId]; $('rerollLeft').textContent = rerollsLeft; $('rerollBtn').disabled = rerollsLeft===0;
 }
 
+const REROLL_EXTRA_CAP = 2;
 function getRerollBonus() {
   let maxBonus = 0;
   for (let i=1; i<=5; i++) if (purchased['reroll'+i] && i > maxBonus) maxBonus = i;
@@ -1472,7 +1470,7 @@ function buildBotState(b) {
       }
     }
   }
-  return {
+    return {
     id: b,
     name: names[b],
     count: counts[b],
@@ -2373,8 +2371,7 @@ window.addEventListener('load', () => {
     if (!selectedDiff) selectedDiff = 'medium';
     if (!prepareBotAndPlayer(selectedBotCount, selectedDiff)) { showToast('Harita yüklenemedi. Sayfayı yenile.'); return; }
     const rerollBonus = getRerollBonus();
-    rerollsLeft = 3 + rerollBonus;
-    if (purchased.luck1) rerollsLeft++;
+    rerollsLeft = 3 + Math.min(REROLL_EXTRA_CAP, rerollBonus + (purchased.luck1 ? 1 : 0));
     showRerollModal();
   };
   $('rerollBtn').onclick = () => {
