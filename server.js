@@ -314,7 +314,10 @@ function doDonate(g, a, to, cells) {
   }
   if (uniq.length >= g.counts[a]) return { ok: false, msg: 'Ülkende en az 1 kare kalmalı' };
   if (!isEdgeConnected(uniq)) return { ok: false, msg: 'Verilen kareler kenardan birbirine bağlı olmalı' };
-  if (!touchesOwner(g, uniq, to)) return { ok: false, msg: 'Verilen kareler müttefikin topraklarına değmeli' };
+  // Sınıra değen kareler: donanma şartı yok. Uzak kareler: alıcının donanması Lv5 olmalı.
+  if (!touchesOwner(g, uniq, to) && (g.navy[to] || 0) < 5) {
+    return { ok: false, msg: 'Uzak bölgelere toprak için alıcının donanması Lv5 olmalı' };
+  }
   for (const i of uniq) g.grid[i] = to;
   recompute(g);
   return { ok: true, msg: `${names[a]}, ${names[to]}'e ${uniq.length} kare verdi` };
