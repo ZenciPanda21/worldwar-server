@@ -323,6 +323,20 @@ function doDonate(g, a, to, cells) {
   return { ok: true, msg: `${names[a]}, ${names[to]}'e ${uniq.length} kare verdi` };
 }
 
+const IDLE_ROUNDS = 15; // bu kadar tur boyunca kimse hamle yapmazsa oyun biter
+// Hareketsizlik kontrolü: her turda log'a başarılı hamle yazıldı mı bakar
+function checkIdle(g) {
+  const acted = g.log.length > (g.logMark || 0);
+  g.idle = acted ? 0 : (g.idle || 0) + 1;
+  g.logMark = g.log.length;
+  if (g.idle < IDLE_ROUNDS) return false;
+  const alive = g.order.filter(s => g.counts[s] > 0).sort((a, b) => g.counts[b] - g.counts[a]);
+  g.over = true;
+  g.winner = (alive.length === 1 || (alive.length > 1 && g.counts[alive[0]] > g.counts[alive[1]])) ? alive[0] : null;
+  g.log.push('⏳ Hareketsizlik: ' + IDLE_ROUNDS + ' tur hamle yapılmadı, oyun sona erdi');
+  return true;
+}
+
 function checkEnd(g) {
   const alive = g.order.filter(s => g.counts[s] > 0);
   if (alive.length === 0) { g.over = true; g.winner = null; return true; }
@@ -641,6 +655,7 @@ function roundStart(code) {
 function nextRound(code) {
   const r = rooms[code];
   const g = r.game;
+  if (checkIdle(g)) return endRoom(code);
   g.turnIdx = 0;
   g.turn++;
   r.turnDeadline = null;
